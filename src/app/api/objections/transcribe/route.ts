@@ -11,6 +11,11 @@ import { checkRateLimit, clientIp } from '@/lib/rate-limit'
 
 // The page stops recording at 60 seconds (well under 1 MB of Opus audio).
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024
+// Multipart wrapping around the clip is small; anything bigger is refused before the body is read.
+const MAX_BODY_BYTES = MAX_AUDIO_BYTES + 64 * 1024
+// The board key is made by the browser, so a script could use a new key every time.
+// This site-wide cap bounds the worst-case Whisper bill (about 1 minute of audio each).
+const DAILY_CAP = 1500
 const KEY_RE = /^[A-Za-z0-9-]{32,64}$/
 // Steers Whisper toward Iraqi dialect and pharma words a rep hears in the field.
 const IRAQI_PROMPT = 'دكتور، شنو، ليش، هسه، أكو، ماكو، هواية، الدوا، الايتم، الشركة، غالي، دراسة، مرضى، يكتب.'
@@ -33,11 +38,18 @@ export async function POST(request: Request) {
   const key = request.headers.get('x-board-key') ?? ''
   if (!KEY_RE.test(key)) return json({ error: 'Bad request' }, 400)
 
-  // A workshop room shares one connection, so the per-connection limit is generous;
-  // the per-browser limit stops one phone from running up the bill.
-  if (!(await checkRateLimit('objections-voice-ip', clientIp(request), 150, 600)) ||
+  // Refuse a declared oversized body before reading it. A body sent without a length (streamed)
+  // is still bounded by the hosting platform's request limit and the audio.size check below.
+  const length = Number(request.headers.get('content-length'))
+  if (Number.isFinite(length) && length > MAX_BODY_BYTES) return json({ error: 'Recording too long. Keep it under a minute.' }, 413)
+
+  // A workshop room shares one connection, so the per-connection limit allows a full room;
+  // the per-browser limit stops one phone from running up the bill; the daily cap bounds the rest.
+  if (!(await checkRateLimit('objections-voice-ip', clientIp(request), 100, 600)) ||
       !(await checkRateLimit('objections-voice-key', key, 20, 600)))
     return json({ error: 'Too many recordings. Wait a few minutes.' }, 429)
+  if (!(await checkRateLimit('objections-voice-day', 'all', DAILY_CAP, 86400)))
+    return json({ error: 'Voice is busy today. Please type the objection.' }, 429)
 
   const form = await request.formData().catch(() => null)
   const audio = form?.get('audio')

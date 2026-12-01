@@ -10,7 +10,7 @@ const request = (audio?: Blob, key: string | null = KEY) => {
   const form = new FormData()
   if (audio) form.append('audio', audio)
   return new Request('http://x/api/objections/transcribe', {
-    method: 'POST', headers: key ? { 'x-board-key': key } : {}, body: form,
+    method: 'POST', headers: { ...(key ? { 'x-board-key': key } : {}), 'content-length': String((audio?.size ?? 0) + 300) }, body: form,
   })
 }
 const sent = () => fetchMock.mock.calls[0][1].body as FormData
@@ -52,15 +52,35 @@ describe('/api/objections/transcribe', () => {
   it('rate limits per connection and per browser before calling Whisper', async () => {
     vi.mocked(checkRateLimit).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
     expect((await POST(request(clip()))).status).toBe(429)
-    expect(checkRateLimit).toHaveBeenCalledWith('objections-voice-ip', '203.0.113.7', 150, 600)
+    expect(checkRateLimit).toHaveBeenCalledWith('objections-voice-ip', '203.0.113.7', 100, 600)
     expect(checkRateLimit).toHaveBeenCalledWith('objections-voice-key', KEY, 20, 600)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('stops at the site-wide daily cap', async () => {
+    vi.mocked(checkRateLimit).mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    expect((await POST(request(clip()))).status).toBe(429)
+    expect(checkRateLimit).toHaveBeenCalledWith('objections-voice-day', 'all', 1500, 86400)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses a declared oversized body before reading it', async () => {
+    const big = new Request('http://x/api/objections/transcribe', {
+      method: 'POST', headers: { 'x-board-key': KEY, 'content-length': String(3 * 1024 * 1024) }, body: 'x',
+    })
+    expect((await POST(big)).status).toBe(413)
+    expect(checkRateLimit).not.toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('rejects missing, empty and oversized audio', async () => {
     expect((await POST(request())).status).toBe(400)
     expect((await POST(request(clip(0)))).status).toBe(400)
-    expect((await POST(request(clip(2 * 1024 * 1024 + 1)))).status).toBe(413)
+    const over = new Request('http://x/api/objections/transcribe', {
+      method: 'POST', headers: { 'x-board-key': KEY, 'content-length': String(2 * 1024 * 1024 + 1000) },
+      body: (() => { const f = new FormData(); f.append('audio', clip(2 * 1024 * 1024 + 1)); return f })(),
+    })
+    expect((await POST(over)).status).toBe(413)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

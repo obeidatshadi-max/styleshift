@@ -110,6 +110,18 @@ button.submit:disabled{opacity:.5;cursor:default}
 .star:disabled{cursor:default}
 .star[data-on="true"]{color:var(--expressive)}
 .empty-note{font-size:.78rem;color:var(--ink-soft);padding:6px 2px}
+.voice-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button.mic{
+  display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--line);background:transparent;color:var(--ink);
+  padding:7px 14px;border-radius:999px;font-size:.85rem;font-weight:600;cursor:pointer;font-family:'Libre Franklin',sans-serif;
+}
+button.mic svg{width:16px;height:16px;flex:none}
+button.mic[data-state="recording"]{background:var(--driver);border-color:var(--driver);color:#fff}
+button.mic[data-state="working"]{opacity:.6;cursor:default}
+.rec-dot{width:8px;height:8px;border-radius:50%;background:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion: reduce){.rec-dot{animation:none}}
+.voice-status{font-size:.78rem;color:var(--ink-soft)}
 </style>
 </head>
 <body>
@@ -137,6 +149,13 @@ button.submit:disabled{opacity:.5;cursor:default}
       Objection — as said, Iraqi dialect
       <textarea class="ar" id="objText" maxlength="500" placeholder="مثلاً: هذا الدواء غالي وما راح يوصينا بيه المدير..." dir="rtl"></textarea>
     </label>
+    <div class="voice-row" id="voiceRow" hidden>
+      <button type="button" class="mic" id="micBtn" data-state="idle" aria-live="polite">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <span id="micLabel">Record instead</span>
+      </button>
+      <span class="voice-status" id="voiceStatus">Say it as the doctor said it. We turn it into text; the recording is not kept.</span>
+    </div>
 
     <div class="two-col">
       <label class="field">
@@ -288,7 +307,84 @@ $("addForm").addEventListener("submit", async e=>{
   renderBoard();
   $("objText").value = ""; $("context").value = ""; $("rebuttal").value = ""; $("codeSwitch").checked = false;
   setActivePill(null);
+  setMic("idle", "Record instead", "Say it as the doctor said it. We turn it into text; the recording is not kept.");
 });
+
+// Voice: record the objection, turn it into text with /api/objections/transcribe, and put
+// the text in the box for the rep to check. The audio is sent once and not kept.
+const VOICE_API = "/api/objections/transcribe";
+const MAX_REC_MS = 60000;
+const voice = {rec:null, stream:null, chunks:[], timer:null, tick:null, started:0};
+
+function setMic(state, label, status){
+  $("micBtn").dataset.state = state;
+  $("micBtn").disabled = state === "working";
+  $("micLabel").innerHTML = state === "recording" ? `<span class="rec-dot" aria-hidden="true"></span> ${label}` : label;
+  if(status !== undefined) $("voiceStatus").textContent = status;
+}
+function releaseMic(){
+  clearTimeout(voice.timer); clearInterval(voice.tick);
+  if(voice.stream) voice.stream.getTracks().forEach(t=>t.stop());
+  voice.stream = null; voice.rec = null;
+}
+function pickType(){
+  const types = ["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
+  return (window.MediaRecorder && MediaRecorder.isTypeSupported) ? (types.find(t=>MediaRecorder.isTypeSupported(t)) || "") : "";
+}
+async function startRecording(){
+  $("formErr").textContent = "";
+  try{
+    voice.stream = await navigator.mediaDevices.getUserMedia({audio:true});
+  }catch(e){
+    setMic("idle", "Record instead", "Microphone blocked. Allow it in the browser settings, or type the objection.");
+    return;
+  }
+  const type = pickType();
+  voice.chunks = [];
+  voice.rec = type ? new MediaRecorder(voice.stream, {mimeType:type}) : new MediaRecorder(voice.stream);
+  voice.rec.ondataavailable = e => { if(e.data && e.data.size) voice.chunks.push(e.data); };
+  voice.rec.onstop = () => sendRecording(new Blob(voice.chunks, {type: voice.rec ? (voice.rec.mimeType || type || "audio/webm") : "audio/webm"}));
+  voice.rec.start();
+  voice.started = Date.now();
+  setMic("recording", "Stop 0:00", "Recording… tap Stop when done (max 1 minute).");
+  voice.tick = setInterval(()=>{
+    const s = Math.floor((Date.now()-voice.started)/1000);
+    setMic("recording", `Stop ${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`);
+  }, 500);
+  voice.timer = setTimeout(stopRecording, MAX_REC_MS);
+}
+function stopRecording(){
+  clearTimeout(voice.timer); clearInterval(voice.tick);
+  if(voice.rec && voice.rec.state !== "inactive"){ setMic("working", "Writing it down…", "Turning your voice into text…"); voice.rec.stop(); }
+}
+async function sendRecording(blob){
+  const stream = voice.stream;
+  releaseMic();
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+  if(!blob.size){ setMic("idle", "Record again", "Nothing was recorded. Try again."); return; }
+  const form = new FormData();
+  form.append("audio", blob);
+  let r, j = {};
+  try{
+    r = await fetch(VOICE_API, {method:"POST", headers:{"X-Board-Key":BOARD_KEY}, body:form});
+    j = await r.json().catch(()=>({}));
+  }catch(e){
+    setMic("idle", "Record again", "No connection. Try again or type it."); return;
+  }
+  if(r.status === 503){ $("voiceRow").hidden = true; $("formErr").textContent = "Voice is not available right now. Please type the objection."; return; }
+  if(!r.ok){ setMic("idle", "Record again", j.error || "Could not turn it into text. Try again or type it."); return; }
+  const box = $("objText");
+  box.value = (box.value.trim() ? box.value.trim() + " " : "") + j.text;
+  box.value = box.value.slice(0, 500);
+  setMic("idle", "Record again", "Check the text and fix any word it got wrong, then add to board.");
+  box.focus();
+}
+$("micBtn").addEventListener("click", ()=>{
+  const state = $("micBtn").dataset.state;
+  if(state === "idle") startRecording();
+  else if(state === "recording") stopRecording();
+});
+if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) $("voiceRow").hidden = false;
 
 renderBoard();
 load();

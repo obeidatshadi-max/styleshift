@@ -265,6 +265,10 @@
     "20261127150000_workshop_objections_owner.sql": {
       "status": "not-applied",
       "note": "adds owner_hash so each browser sees only its own objections; waiting for the owner to run it in the SQL editor. Until then /api/objections returns 'Could not load the board.'"
+    },
+    "20261201120000_workshop_objections_review.sql": {
+      "status": "not-applied",
+      "note": "adds trainer review fields (review_status, trainer_realism, trainer_note, reviewed_at) for public/objections-trainer.html; waiting for the owner to run it in the SQL editor. Until then /api/objections/trainer returns 'Could not load the entries.'"
     }
   },
   "prodOnly": {

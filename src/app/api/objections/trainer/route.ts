@@ -1,0 +1,101 @@
+import { NextResponse } from 'next/server'
+import { timingSafeEqual } from 'node:crypto'
+import { createAdminClient } from '@/lib/supabase-admin'
+import { checkRateLimit, clientIp } from '@/lib/rate-limit'
+
+/**
+ * Trainer review for the Iraqi Objection Bank (public/objections-trainer.html).
+ * Sees every entry from every browser, and approves or rejects it before it is used in
+ * the app. Every request needs the X-Trainer-Key header to equal OBJECTIONS_TRAINER_KEY.
+ * With no key configured the route answers 404, so it is off by default.
+ * The browser owner hash is never returned.
+ */
+
+const STYLES = ['driver', 'expressive', 'amiable', 'analytical'] as const
+const STATUSES = ['pending', 'approved', 'rejected'] as const
+const COLUMNS =
+  'id, style, text_ar, context, rebuttal, code_switch, realism, created_at, review_status, trainer_realism, trainer_note, reviewed_at'
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const LIMITS = { text_ar: 500, context: 120, trainer_note: 300 }
+const MIN_KEY_LENGTH = 16
+
+const json = (body: unknown, status = 200) =>
+  NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
+
+const sameSecret = (given: string, expected: string) => {
+  const a = Buffer.from(given), b = Buffer.from(expected)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+/** null when the request may go on, otherwise the response to send. */
+async function guard(request: Request): Promise<NextResponse | null> {
+  const expected = process.env.OBJECTIONS_TRAINER_KEY ?? ''
+  if (expected.length < MIN_KEY_LENGTH) return json({ error: 'Not found' }, 404)
+  // Limits guessing; a trainer clicking through the board stays far below it.
+  if (!(await checkRateLimit('objections-trainer', clientIp(request), 300, 600)))
+    return json({ error: 'Too many requests. Wait a few minutes.' }, 429)
+  if (!sameSecret(request.headers.get('x-trainer-key') ?? '', expected))
+    return json({ error: 'Wrong trainer key.' }, 401)
+  return null
+}
+
+export async function GET(request: Request) {
+  const blocked = await guard(request)
+  if (blocked) return blocked
+  const { data, error } = await createAdminClient()
+    .from('workshop_objections')
+    .select(COLUMNS)
+    .order('created_at', { ascending: false })
+    .limit(2000)
+  if (error) return json({ error: 'Could not load the entries.' }, 500)
+  return json({ objections: data ?? [] })
+}
+
+export async function POST(request: Request) {
+  const blocked = await guard(request)
+  if (blocked) return blocked
+  let body: Record<string, unknown>
+  try {
+    body = await request.json()
+  } catch {
+    return json({ error: 'Bad request' }, 400)
+  }
+  if (!body || typeof body !== 'object' || body.action !== 'review') return json({ error: 'Bad request' }, 400)
+  if (typeof body.id !== 'string' || !UUID_RE.test(body.id)) return json({ error: 'Bad request' }, 400)
+
+  const patch: Record<string, unknown> = {}
+  if ('status' in body) {
+    if (!STATUSES.includes(body.status as (typeof STATUSES)[number])) return json({ error: 'Unknown status.' }, 400)
+    patch.review_status = body.status
+  }
+  if ('style' in body) {
+    if (!STYLES.includes(body.style as (typeof STYLES)[number])) return json({ error: 'Pick a Social Style.' }, 400)
+    patch.style = body.style
+  }
+  for (const k of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) {
+    if (!(k in body)) continue
+    const v = body[k]
+    if (typeof v !== 'string') return json({ error: 'Bad request' }, 400)
+    const t = v.trim()
+    if (t.length > LIMITS[k]) return json({ error: `Too long (max ${LIMITS[k]} characters).` }, 400)
+    if (k === 'text_ar' && !t) return json({ error: 'The objection cannot be empty.' }, 400)
+    patch[k] = t
+  }
+  if ('trainer_realism' in body) {
+    const r = body.trainer_realism
+    if (r !== null && (typeof r !== 'number' || !Number.isInteger(r) || r < 1 || r > 5))
+      return json({ error: 'Realism must be 1 to 5.' }, 400)
+    patch.trainer_realism = r
+  }
+  if (Object.keys(patch).length === 0) return json({ error: 'Nothing to change.' }, 400)
+  patch.reviewed_at = new Date().toISOString()
+
+  const { data, error } = await createAdminClient()
+    .from('workshop_objections')
+    .update(patch)
+    .eq('id', body.id)
+    .select(COLUMNS)
+  if (error) return json({ error: 'Could not save. Try again.' }, 500)
+  if (!data?.length) return json({ error: 'Not found' }, 404)
+  return json({ objection: data[0] })
+}

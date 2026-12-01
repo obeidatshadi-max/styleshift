@@ -36,6 +36,8 @@ it('serves the classroom arena page and its self-authenticating API without a se
 it('serves the workshop objection bank page and its API without a session', () => {
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/objections.html' })).toBe(false)
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/api/objections' })).toBe(false)
+  expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/objections-trainer.html' })).toBe(false)
+  expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/api/objections/trainer' })).toBe(false)
 })
 it('lets anyone open a certificate check page, while other pages still need a session', async () => {
   mocks.createServerClient.mockReturnValue({ auth: { getClaims: async () => ({ data: null }) } })

@@ -89,6 +89,7 @@ describe('migration history map', () => {
     const notApplied = Object.entries(map.files).filter(([, e]) => e.status === 'not-applied').map(([f]) => f)
     // validation migration applied 2026-11-06; server-only insert applied 2026-11-12.
     // Server scoring functions and lock applied 2026-11-27.
-    expect(notApplied).toEqual(['20261127150000_workshop_objections_owner.sql'])
+    // Objection Bank trainer review fields: waiting for the owner (2026-12-01).
+    expect(notApplied).toEqual(['20261127150000_workshop_objections_owner.sql', '20261201120000_workshop_objections_review.sql'])
   })
 })

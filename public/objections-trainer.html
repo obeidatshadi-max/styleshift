@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="description" content="Trainer review for the StyleShift Iraqi Objection Bank: approve, fix and rate objections before they are used in the app.">
+<title>Objection Bank Review · StyleShift</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@500;600;700&family=Libre+Franklin:wght@400;500;600&family=Tajawal:wght@400;500;700&display=swap">
+<style>
+:root{
+  --paper:#f6f1e9; --ink:#241c14; --ink-soft:#5c5347; --line:#ded2bd; --card:#fffdf8;
+  --driver:#b5402a; --expressive:#c9821e; --amiable:#3f7d5c; --analytical:#33628f;
+  --ok:#3f7d5c; --ok-soft:#dcece2; --no:#b5402a; --no-soft:#f4ded7; --wait:#8a6d2f; --wait-soft:#f5e3c6;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#1c1712; --ink:#f2ece0; --ink-soft:#b7ab98; --line:#3c3327; --card:#26201a;
+    --driver:#e0705a; --expressive:#e0a94f; --amiable:#6fbb92; --analytical:#7aa8d4;
+    --ok:#6fbb92; --ok-soft:#1f3327; --no:#e0705a; --no-soft:#3a2420; --wait:#e0a94f; --wait-soft:#3a2f18;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:'Libre Franklin',system-ui,sans-serif;
+  padding-inline:16px;padding-block:28px 60px;padding-top:max(28px,env(safe-area-inset-top,0px))}
+.wrap{max-width:980px;margin:0 auto}
+.brand{font-size:.8rem;color:var(--ink-soft);text-decoration:none;font-weight:600}
+h1{font-family:'Zilla Slab',Georgia,serif;font-size:clamp(1.5rem,4vw,2.1rem);margin:6px 0}
+.sub{color:var(--ink-soft);font-size:.92rem;max-width:64ch;line-height:1.5;margin:0 0 20px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}
+input,select,textarea{font-family:'Tajawal','Libre Franklin',sans-serif;font-size:.95rem;color:var(--ink);
+  background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+textarea{width:100%;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--analytical);outline-offset:1px}
+button{font-family:'Libre Franklin',sans-serif;font-weight:600;font-size:.85rem;cursor:pointer;border-radius:8px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--ink)}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.approve{background:var(--ok);border-color:var(--ok);color:#fff}
+.reject{color:var(--no);border-color:var(--no)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.err{color:var(--no);font-size:.85rem;min-height:1em}
+.counts{display:flex;gap:8px;flex-wrap:wrap}
+.tab{border-radius:999px;padding:6px 14px;font-size:.82rem}
+.tab[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.list{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-inline-start:5px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.card.driver{border-inline-start-color:var(--driver)} .card.expressive{border-inline-start-color:var(--expressive)}
+.card.amiable{border-inline-start-color:var(--amiable)} .card.analytical{border-inline-start-color:var(--analytical)}
+.obj{direction:rtl;text-align:right;font-size:1.05rem;line-height:1.5;min-height:58px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:620px){.grid{grid-template-columns:1fr}}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--ink-soft);font-weight:600}
+.repline{font-size:.85rem;color:var(--ink-soft);border-top:1px dashed var(--line);padding-top:8px}
+.repline .ar{direction:rtl;unicode-bidi:isolate;font-family:'Tajawal',sans-serif;color:var(--ink)}
+.meta{font-size:.75rem;color:var(--ink-soft);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.status{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:3px 8px;border-radius:6px}
+.status.pending{background:var(--wait-soft);color:var(--wait)}
+.status.approved{background:var(--ok-soft);color:var(--ok)}
+.status.rejected{background:var(--no-soft);color:var(--no)}
+.stars{display:flex;gap:2px}
+.star{border:none;background:none;padding:0 1px;font-size:1.1rem;line-height:1;color:var(--line)}
+.star[data-on="true"]{color:var(--expressive)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.saved{font-size:.78rem;color:var(--ok)}
+.empty{color:var(--ink-soft);font-size:.9rem;padding:12px 2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="brand" href="/objections.html">← Objection Bank</a>
+  <h1>Objection Bank Review</h1>
+  <p class="sub">Check each objection before it is used in StyleShift. Approve or reject it, fix the Social Style tag or typos, rate how realistic it is, and add a note. Only approved entries may be used in the app.</p>
+
+  <form class="panel" id="keyForm">
+    <label class="f" for="keyInput">Trainer key</label>
+    <div class="row" style="margin-top:6px">
+      <input type="password" id="keyInput" autocomplete="off" style="flex:1;min-width:220px" placeholder="Paste the trainer key">
+      <button type="submit" class="primary">Open</button>
+    </div>
+    <div class="err" id="keyErr" role="alert"></div>
+  </form>
+
+  <section id="board" hidden>
+    <div class="panel toolbar">
+      <div class="counts" id="tabs" role="group" aria-label="Filter by review status"></div>
+      <div class="row">
+        <select id="styleFilter" aria-label="Filter by Social Style">
+          <option value="">All styles</option>
+          <option value="driver">Driver</option><option value="expressive">Expressive</option>
+          <option value="amiable">Amiable</option><option value="analytical">Analytical</option>
+        </select>
+        <input type="search" id="search" placeholder="Search text" aria-label="Search">
+        <button type="button" id="exportBtn">Export CSV</button>
+        <button type="button" id="lockBtn">Lock</button>
+      </div>
+    </div>
+    <div class="err" id="boardErr" role="alert"></div>
+    <div class="list" id="list"></div>
+  </section>
+</div>
+
+<script>
+const API = "/api/objections/trainer";
+const KEY_STORE = "objection-trainer-key";
+const STYLES = ["driver","expressive","amiable","analytical"];
+const STYLE_LABEL = {driver:"Driver",expressive:"Expressive",amiable:"Amiable",analytical:"Analytical"};
+const STATUS_LABEL = {pending:"To review",approved:"Approved",rejected:"Rejected"};
+const $ = id => document.getElementById(id);
+
+let key = "";
+let docs = [];
+let statusFilter = "pending";
+
+function readKey(){ try{ return sessionStorage.getItem(KEY_STORE) || ""; }catch(e){ return ""; } }
+function storeKey(k){ try{ k ? sessionStorage.setItem(KEY_STORE, k) : sessionStorage.removeItem(KEY_STORE); }catch(e){} }
+
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+async function call(method, body){
+  const r = await fetch(API, {method, cache:"no-store",
+    headers: Object.assign({"X-Trainer-Key": key}, body ? {"Content-Type":"application/json"} : {}),
+    body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json().catch(()=>({}));
+  return {ok:r.ok, status:r.status, json:j};
+}
+
+async function open(k){
+  key = k;
+  $("keyErr").textContent = "";
+  let res;
+  try{ res = await call("GET"); }catch(e){ $("keyErr").textContent = "No connection. Try again."; return; }
+  if(!res.ok){
+    $("keyErr").textContent = res.status === 401 ? "Wrong trainer key." : res.status === 404 ? "Review is not switched on for this site." : (res.json.error || "Could not open the review.");
+    storeKey(""); return;
+  }
+  storeKey(k);
+  docs = res.json.objections || [];
+  $("keyForm").hidden = true;
+  $("board").hidden = false;
+  render();
+}
+
+function filtered(){
+  const style = $("styleFilter").value;
+  const q = $("search").value.trim().toLowerCase();
+  return docs.filter(d =>
+    (!statusFilter || d.review_status === statusFilter) &&
+    (!style || d.style === style) &&
+    (!q || [d.text_ar,d.context,d.rebuttal,d.trainer_note].join(" ").toLowerCase().includes(q)));
+}
+
+function renderTabs(){
+  const count = s => docs.filter(d => d.review_status === s).length;
+  const tabs = [["pending",STATUS_LABEL.pending,count("pending")],["approved",STATUS_LABEL.approved,count("approved")],
+    ["rejected",STATUS_LABEL.rejected,count("rejected")],["","All",docs.length]];
+  $("tabs").innerHTML = tabs.map(([v,l,n]) =>
+    `<button type="button" class="tab" data-status="${v}" aria-pressed="${statusFilter===v}">${l} (${n})</button>`).join("");
+}
+
+function render(){
+  renderTabs();
+  const list = $("list");
+  const items = filtered();
+  list.innerHTML = items.length ? "" : `<div class="empty">Nothing here.</div>`;
+  items.forEach(d => list.appendChild(card(d)));
+}
+
+function starsHtml(n){
+  return [1,2,3,4,5].map(i=>`<button type="button" class="star" data-n="${i}" data-on="${(n||0)>=i}" aria-label="Realism ${i} of 5">★</button>`).join("");
+}
+
+function card(d){
+  const el = document.createElement("article");
+  el.className = "card " + d.style;
+  const date = d.created_at ? new Date(d.created_at).toLocaleDateString() : "";
+  el.innerHTML = `
+    <div class="meta">
+      <span class="status ${d.review_status}">${STATUS_LABEL[d.review_status] || d.review_status}</span>
+      <span>${esc(date)}</span>
+      ${d.code_switch ? "<span>code-switch</span>" : ""}
+      ${d.realism ? `<span>rep rated ${d.realism}/5</span>` : ""}
+    </div>
+    <textarea class="obj" dir="rtl" maxlength="500" aria-label="Objection">${esc(d.text_ar)}</textarea>
+    <div class="grid">
+      <label class="f">Social Style
+        <select class="style">${STYLES.map(s=>`<option value="${s}" ${s===d.style?"selected":""}>${STYLE_LABEL[s]}</option>`).join("")}</select>
+      </label>
+      <label class="f">Context
+        <input type="text" class="context" maxlength="120" value="${esc(d.context)}">
+      </label>
+    </div>
+    ${d.rebuttal ? `<div class="repline">Rep's answer: <span class="ar">${esc(d.rebuttal)}</span></div>` : ""}
+    <div class="grid">
+      <label class="f">Your realism rating
+        <span class="stars">${starsHtml(d.trainer_realism)}</span>
+      </label>
+      <label class="f">Note
+        <input type="text" class="note" maxlength="300" value="${esc(d.trainer_note)}" placeholder="Why approved or rejected">
+      </label>
+    </div>
+    <div class="actions">
+      <span class="saved" aria-live="polite"></span>
+      ${d.review_status !== "pending" ? `<button type="button" data-act="pending">Back to review</button>` : ""}
+      <button type="button" data-act="save">Save changes</button>
+      ${d.review_status !== "rejected" ? `<button type="button" class="reject" data-act="rejected">Reject</button>` : ""}
+      ${d.review_status !== "approved" ? `<button type="button" class="approve" data-act="approved">Approve</button>` : ""}
+    </div>`;
+
+  let realism = d.trainer_realism;
+  el.querySelectorAll(".star").forEach(s => s.addEventListener("click", () => {
+    const n = Number(s.dataset.n);
+    realism = realism === n ? null : n;
+    el.querySelectorAll(".star").forEach(x => x.dataset.on = String((realism||0) >= Number(x.dataset.n)));
+  }));
+
+  el.querySelector(".actions").addEventListener("click", async e => {
+    const btn = e.target.closest("button[data-act]");
+    if(!btn) return;
+    const patch = {action:"review", id:d.id};
+    const text = el.querySelector(".obj").value.trim();
+    const context = el.querySelector(".context").value.trim();
+    const note = el.querySelector(".note").value.trim();
+    const style = el.querySelector(".style").value;
+    if(text !== d.text_ar) patch.text_ar = text;
+    if(context !== d.context) patch.context = context;
+    if(note !== (d.trainer_note || "")) patch.trainer_note = note;
+    if(style !== d.style) patch.style = style;
+    if(realism !== d.trainer_realism) patch.trainer_realism = realism;
+    if(btn.dataset.act !== "save") patch.status = btn.dataset.act;
+    if(Object.keys(patch).length === 2){ el.querySelector(".saved").textContent = "No changes."; return; }
+    el.querySelectorAll("button").forEach(b => b.disabled = true);
+    let res;
+    try{ res = await call("POST", patch); }catch(err){ res = {ok:false, json:{error:"No connection. Try again."}}; }
+    el.querySelectorAll("button").forEach(b => b.disabled = false);
+    if(!res.ok){
+      el.querySelector(".saved").textContent = "";
+      $("boardErr").textContent = res.json.error || "Could not save. Try again.";
+      return;
+    }
+    $("boardErr").textContent = "";
+    Object.assign(d, res.json.objection);
+    render();
+  });
+  return el;
+}
+
+function csvCell(v){ const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; }
+function exportCsv(){
+  const cols = ["review_status","style","text_ar","context","rebuttal","code_switch","realism","trainer_realism","trainer_note","created_at","reviewed_at"];
+  const lines = [cols.join(",")].concat(filtered().map(d => cols.map(c => csvCell(d[c])).join(",")));
+  // BOM so Excel opens the Arabic text correctly.
+  const blob = new Blob(["﻿" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `objection-bank-${statusFilter || "all"}-${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$("keyForm").addEventListener("submit", e => { e.preventDefault(); const k = $("keyInput").value.trim(); if(k) open(k); });
+$("tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if(b){ statusFilter = b.dataset.status; render(); } });
+$("styleFilter").addEventListener("change", render);
+$("search").addEventListener("input", render);
+$("exportBtn").addEventListener("click", exportCsv);
+$("lockBtn").addEventListener("click", () => { storeKey(""); key = ""; docs = []; $("keyInput").value = ""; $("board").hidden = true; $("keyForm").hidden = false; });
+
+const saved = readKey();
+if(saved) open(saved);
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
-import { createHash } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { checkRateLimit, clientIp } from '@/lib/rate-limit'
+import { OBJECTION_ID_RE as UUID_RE, ownerHash } from '@/lib/objection-board'
 
 /**
  * Iraqi Objection Bank (public/objections.html). Open without a StyleShift account:
@@ -12,20 +12,12 @@ import { checkRateLimit, clientIp } from '@/lib/rate-limit'
 
 const STYLES = ['driver', 'expressive', 'amiable', 'analytical'] as const
 const COLUMNS = 'id, style, text_ar, context, rebuttal, code_switch, realism, created_at'
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const LIMITS = { text_ar: 500, context: 120, rebuttal: 300 }
 
 const json = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
-
-const KEY_RE = /^[A-Za-z0-9-]{32,64}$/
-/** Hash of the browser's secret key, or null when the key is missing or malformed. */
-function ownerHash(request: Request): string | null {
-  const key = request.headers.get('x-board-key') ?? ''
-  return KEY_RE.test(key) ? createHash('sha256').update(key).digest('hex') : null
-}
 
 export async function GET(request: Request) {
   const owner = ownerHash(request)

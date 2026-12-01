@@ -69,6 +69,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
 .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
 .saved{font-size:.78rem;color:var(--ok)}
 .empty{color:var(--ink-soft);font-size:.9rem;padding:12px 2px}
+.audio-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.audio-row audio{width:100%;max-width:360px;height:36px}
 </style>
 </head>
 <body>
@@ -185,8 +187,10 @@ function card(d){
       <span>${esc(date)}</span>
       ${d.code_switch ? "<span>code-switch</span>" : ""}
       ${d.realism ? `<span>rep rated ${d.realism}/5</span>` : ""}
+      ${d.audio_path ? "<span>🎙 recording</span>" : ""}
     </div>
     <textarea class="obj" dir="rtl" maxlength="500" aria-label="Objection">${esc(d.text_ar)}</textarea>
+    ${d.audio_path ? `<div class="audio-row"><button type="button" class="play">▶ Play the rep's recording</button></div>` : ""}
     <div class="grid">
       <label class="f">Social Style
         <select class="style">${STYLES.map(s=>`<option value="${s}" ${s===d.style?"selected":""}>${STYLE_LABEL[s]}</option>`).join("")}</select>
@@ -208,9 +212,20 @@ function card(d){
       <span class="saved" aria-live="polite"></span>
       ${d.review_status !== "pending" ? `<button type="button" data-act="pending">Back to review</button>` : ""}
       <button type="button" data-act="save">Save changes</button>
-      ${d.review_status !== "rejected" ? `<button type="button" class="reject" data-act="rejected">Reject</button>` : ""}
+      ${d.review_status !== "rejected" ? `<button type="button" class="reject" data-act="rejected" title="${d.audio_path ? "Rejecting also deletes the recording" : ""}">Reject</button>` : ""}
       ${d.review_status !== "approved" ? `<button type="button" class="approve" data-act="approved">Approve</button>` : ""}
     </div>`;
+
+  const play = el.querySelector(".play");
+  if(play) play.addEventListener("click", async () => {
+    play.disabled = true; play.textContent = "Loading…";
+    let res;
+    try{ res = await call("POST", {action:"audio", id:d.id}); }catch(e){ res = {ok:false, json:{error:"No connection. Try again."}}; }
+    if(!res.ok){ play.disabled = false; play.textContent = "▶ Play the rep's recording"; $("boardErr").textContent = res.json.error || "Could not load the recording."; return; }
+    const audio = document.createElement("audio");
+    audio.controls = true; audio.src = res.json.url; audio.autoplay = true;
+    play.replaceWith(audio);
+  });
 
   let realism = d.trainer_realism;
   el.querySelectorAll(".star").forEach(s => s.addEventListener("click", () => {
@@ -253,7 +268,7 @@ function card(d){
 function csvCell(v){ const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; }
 function exportCsv(){
   const cols = ["review_status","style","text_ar","context","rebuttal","code_switch","realism","trainer_realism","trainer_note","created_at","reviewed_at"];
-  const lines = [cols.join(",")].concat(filtered().map(d => cols.map(c => csvCell(d[c])).join(",")));
+  const lines = [cols.concat("has_recording").join(",")].concat(filtered().map(d => cols.map(c => csvCell(d[c])).concat(d.audio_path ? "yes" : "no").join(",")));
   // BOM so Excel opens the Arabic text correctly.
   const blob = new Blob(["﻿" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
   const a = document.createElement("a");

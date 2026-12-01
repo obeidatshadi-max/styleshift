@@ -269,6 +269,10 @@
     "20261201120000_workshop_objections_review.sql": {
       "status": "not-applied",
       "note": "adds trainer review fields (review_status, trainer_realism, trainer_note, reviewed_at) for public/objections-trainer.html; waiting for the owner to run it in the SQL editor. Until then /api/objections/trainer returns 'Could not load the entries.'"
+    },
+    "20261201130000_workshop_objections_audio.sql": {
+      "status": "not-applied",
+      "note": "adds the private objection-audio bucket and audio_path/audio_consent_at for recordings reps agree to keep; waiting for the owner to run it in the SQL editor. Until then the trainer page cannot load entries and kept recordings fail to save (the text still saves)."
     }
   },
   "prodOnly": {

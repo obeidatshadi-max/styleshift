@@ -57,11 +57,22 @@ describe('/api/objections/transcribe', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('stops at the site-wide daily cap', async () => {
+  it('stops at the per-connection and site-wide daily caps', async () => {
     vi.mocked(checkRateLimit).mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    expect((await POST(request(clip()))).status).toBe(429)
+    expect(checkRateLimit).toHaveBeenCalledWith('objections-voice-ip-day', '203.0.113.7', 400, 86400)
+    vi.mocked(checkRateLimit).mockReset()
+    vi.mocked(checkRateLimit).mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
     expect((await POST(request(clip()))).status).toBe(429)
     expect(checkRateLimit).toHaveBeenCalledWith('objections-voice-day', 'all', 1500, 86400)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('does not count empty or oversized requests against the daily caps', async () => {
+    await POST(request())
+    await POST(request(clip(0)))
+    const days = vi.mocked(checkRateLimit).mock.calls.filter(c => String(c[0]).endsWith('-day'))
+    expect(days).toHaveLength(0)
   })
 
   it('refuses a declared oversized body before reading it', async () => {

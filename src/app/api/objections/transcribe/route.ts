@@ -16,6 +16,8 @@ const MAX_BODY_BYTES = MAX_AUDIO_BYTES + 64 * 1024
 // The board key is made by the browser, so a script could use a new key every time.
 // This site-wide cap bounds the worst-case Whisper bill (about 1 minute of audio each).
 const DAILY_CAP = 1500
+// One connection (say a workshop room) may use at most this share of the daily cap.
+const DAILY_CAP_PER_IP = 400
 const KEY_RE = /^[A-Za-z0-9-]{32,64}$/
 // Steers Whisper toward Iraqi dialect and pharma words a rep hears in the field.
 const IRAQI_PROMPT = 'دكتور، شنو، ليش، هسه، أكو، ماكو، هواية، الدوا، الايتم، الشركة، غالي، دراسة، مرضى، يكتب.'
@@ -48,13 +50,15 @@ export async function POST(request: Request) {
   if (!(await checkRateLimit('objections-voice-ip', clientIp(request), 100, 600)) ||
       !(await checkRateLimit('objections-voice-key', key, 20, 600)))
     return json({ error: 'Too many recordings. Wait a few minutes.' }, 429)
-  if (!(await checkRateLimit('objections-voice-day', 'all', DAILY_CAP, 86400)))
-    return json({ error: 'Voice is busy today. Please type the objection.' }, 429)
-
   const form = await request.formData().catch(() => null)
   const audio = form?.get('audio')
   if (!audio || !(audio instanceof Blob) || audio.size === 0) return json({ error: 'No recording received.' }, 400)
   if (audio.size > MAX_AUDIO_BYTES) return json({ error: 'Recording too long. Keep it under a minute.' }, 413)
+
+  // Daily limits count only real clips, so junk requests cannot use them up.
+  if (!(await checkRateLimit('objections-voice-ip-day', clientIp(request), DAILY_CAP_PER_IP, 86400)) ||
+      !(await checkRateLimit('objections-voice-day', 'all', DAILY_CAP, 86400)))
+    return json({ error: 'Voice is busy today. Please type the objection.' }, 429)
 
   const upstream = new FormData()
   upstream.append('file', audio, fileName(audio.type))

@@ -10,8 +10,11 @@ type Row = Record<string, unknown>
 let rows: Row[]
 
 /** Just the query-builder calls the route makes, over an in-memory table. */
+const remove = vi.fn()
+const createSignedUrl = vi.fn()
 function fakeDb() {
   return {
+    storage: { from: () => ({ remove, createSignedUrl }) },
     from() {
       let op: 'select' | 'update' = 'select'
       let payload: Row = {}
@@ -41,7 +44,7 @@ const KEY = 'trainer-secret-key-0123456789'
 const row = (extra: Row = {}): Row => ({
   id: randomUUID(), style: 'driver', text_ar: 'غالي', context: '', rebuttal: 'رد', code_switch: false, realism: 0,
   created_at: new Date().toISOString(), owner_hash: 'secret-owner-hash', review_status: 'pending',
-  trainer_realism: null, trainer_note: '', reviewed_at: null, ...extra,
+  trainer_realism: null, trainer_note: '', reviewed_at: null, audio_path: '', ...extra,
 })
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -64,6 +67,8 @@ beforeEach(() => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   vi.mocked(createAdminClient).mockReturnValue(fakeDb() as any)
   vi.mocked(checkRateLimit).mockResolvedValue(true)
+  remove.mockResolvedValue({ error: null })
+  createSignedUrl.mockResolvedValue({ data: { signedUrl: 'https://signed/x' }, error: null })
 })
 afterEach(() => vi.unstubAllEnvs())
 
@@ -139,5 +144,46 @@ describe('/api/objections/trainer', () => {
     rows.push(r)
     expect((await review({ id: r.id, status: 'approved' }, 'wrong-key-wrong-key-wrong')).status).toBe(401)
     expect(r.review_status).toBe('pending')
+  })
+})
+
+describe('/api/objections/trainer recordings', () => {
+  const post = async (body: Row, key: string = KEY) => {
+    const res = await POST(new Request('http://x/api/objections/trainer', { method: 'POST', headers: { 'x-trainer-key': key }, body: JSON.stringify(body) }))
+    return { status: res.status, json: await res.json() }
+  }
+
+  it('gives the trainer a short-lived play link', async () => {
+    const r = row({ audio_path: 'a.webm' })
+    rows.push(r)
+    const { status, json } = await post({ action: 'audio', id: r.id })
+    expect(status).toBe(200)
+    expect(json.url).toBe('https://signed/x')
+    expect(createSignedUrl).toHaveBeenCalledWith('a.webm', 600)
+  })
+
+  it('says when an entry has no recording, and needs the key', async () => {
+    const r = row()
+    rows.push(r)
+    expect((await post({ action: 'audio', id: r.id })).status).toBe(404)
+    expect((await post({ action: 'audio', id: r.id }, 'wrong-key-wrong-key-wrong')).status).toBe(401)
+    expect(createSignedUrl).not.toHaveBeenCalled()
+  })
+
+  it('deletes the recording when the entry is rejected', async () => {
+    const r = row({ audio_path: 'a.webm' })
+    rows.push(r)
+    const { json } = await review({ id: r.id, status: 'rejected' })
+    expect(remove).toHaveBeenCalledWith(['a.webm'])
+    expect(json.objection.audio_path).toBe('')
+    expect(r.audio_path).toBe('')
+  })
+
+  it('keeps the recording when the entry is approved', async () => {
+    const r = row({ audio_path: 'a.webm' })
+    rows.push(r)
+    await review({ id: r.id, status: 'approved' })
+    expect(remove).not.toHaveBeenCalled()
+    expect(r.audio_path).toBe('a.webm')
   })
 })

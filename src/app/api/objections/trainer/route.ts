@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { timingSafeEqual } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { checkRateLimit, clientIp } from '@/lib/rate-limit'
+import { OBJECTION_AUDIO_BUCKET } from '@/lib/objection-board'
 
 /**
  * Trainer review for the Iraqi Objection Bank (public/objections-trainer.html).
@@ -14,10 +15,12 @@ import { checkRateLimit, clientIp } from '@/lib/rate-limit'
 const STYLES = ['driver', 'expressive', 'amiable', 'analytical'] as const
 const STATUSES = ['pending', 'approved', 'rejected'] as const
 const COLUMNS =
-  'id, style, text_ar, context, rebuttal, code_switch, realism, created_at, review_status, trainer_realism, trainer_note, reviewed_at'
+  'id, style, text_ar, context, rebuttal, code_switch, realism, created_at, review_status, trainer_realism, trainer_note, reviewed_at, audio_path'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const LIMITS = { text_ar: 500, context: 120, trainer_note: 300 }
 const MIN_KEY_LENGTH = 16
+/** How long a trainer's play link to a recording works. */
+const AUDIO_LINK_SECONDS = 600
 
 const json = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -60,8 +63,10 @@ export async function POST(request: Request) {
   } catch {
     return json({ error: 'Bad request' }, 400)
   }
-  if (!body || typeof body !== 'object' || body.action !== 'review') return json({ error: 'Bad request' }, 400)
+  if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400)
   if (typeof body.id !== 'string' || !UUID_RE.test(body.id)) return json({ error: 'Bad request' }, 400)
+  if (body.action === 'audio') return audioLink(body.id)
+  if (body.action !== 'review') return json({ error: 'Bad request' }, 400)
 
   const patch: Record<string, unknown> = {}
   if ('status' in body) {
@@ -97,5 +102,27 @@ export async function POST(request: Request) {
     .select(COLUMNS)
   if (error) return json({ error: 'Could not save. Try again.' }, 500)
   if (!data?.length) return json({ error: 'Not found' }, 404)
-  return json({ objection: data[0] })
+  const saved = data[0] as Record<string, unknown>
+  // A rejected entry is never used, so its voice recording is deleted.
+  if (patch.review_status === 'rejected' && saved.audio_path) {
+    const db = createAdminClient()
+    const { error: removeError } = await db.storage.from(OBJECTION_AUDIO_BUCKET).remove([String(saved.audio_path)])
+    if (!removeError) {
+      await db.from('workshop_objections').update({ audio_path: '' }).eq('id', body.id)
+      saved.audio_path = ''
+    }
+  }
+  return json({ objection: saved })
+}
+
+/** A short-lived link to play an entry's recording. */
+async function audioLink(id: string) {
+  const db = createAdminClient()
+  const { data, error } = await db.from('workshop_objections').select('audio_path').eq('id', id)
+  if (error) return json({ error: 'Could not load the recording.' }, 500)
+  const path = (data?.[0] as { audio_path?: string } | undefined)?.audio_path
+  if (!path) return json({ error: 'No recording for this entry.' }, 404)
+  const { data: signed, error: signError } = await db.storage.from(OBJECTION_AUDIO_BUCKET).createSignedUrl(path, AUDIO_LINK_SECONDS)
+  if (signError || !signed?.signedUrl) return json({ error: 'Could not load the recording.' }, 500)
+  return json({ url: signed.signedUrl })
 }

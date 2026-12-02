@@ -10,7 +10,7 @@ import { OBJECTION_ID_RE as UUID_RE, ownerHash } from '@/lib/objection-board'
  * Writes are rate limited per connection.
  */
 
-const STYLES = ['driver', 'expressive', 'amiable', 'analytical'] as const
+const STYLES = ['driver', 'expressive', 'amiable', 'analytical', 'unverified'] as const
 const COLUMNS = 'id, style, text_ar, context, rebuttal, code_switch, realism, created_at'
 const LIMITS = { text_ar: 500, context: 120, rebuttal: 300 }
 

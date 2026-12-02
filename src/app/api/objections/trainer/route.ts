@@ -12,7 +12,7 @@ import { OBJECTION_AUDIO_BUCKET } from '@/lib/objection-board'
  * The browser owner hash is never returned.
  */
 
-const STYLES = ['driver', 'expressive', 'amiable', 'analytical'] as const
+const STYLES = ['driver', 'expressive', 'amiable', 'analytical', 'unverified'] as const
 const STATUSES = ['pending', 'approved', 'rejected'] as const
 const COLUMNS =
   'id, style, text_ar, context, rebuttal, code_switch, realism, created_at, review_status, trainer_realism, trainer_note, reviewed_at, audio_path'

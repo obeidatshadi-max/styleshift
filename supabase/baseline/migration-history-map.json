@@ -273,6 +273,10 @@
     "20261201130000_workshop_objections_audio.sql": {
       "status": "not-applied",
       "note": "adds the private objection-audio bucket and audio_path/audio_consent_at for recordings reps agree to keep; waiting for the owner to run it in the SQL editor. Until then the trainer page cannot load entries and kept recordings fail to save (the text still saves)."
+    },
+    "20261202120000_workshop_objections_unverified.sql": {
+      "status": "not-applied",
+      "note": "lets workshop_objections.style be 'unverified' (rep not sure of the style); waiting for the owner to run it in the SQL editor. Until then adding an Unverified objection fails with a save error."
     }
   },
   "prodOnly": {

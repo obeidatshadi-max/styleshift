@@ -107,6 +107,12 @@ describe('/api/objections', () => {
     expect(json.objection).toMatchObject({ style: 'driver', context: 'cardiology', code_switch: true, realism: 0 })
   })
 
+  it('accepts "unverified" when the rep is not sure of the style', async () => {
+    const { status, json } = await add({ style: 'unverified' })
+    expect(status).toBe(200)
+    expect(json.objection).toMatchObject({ style: 'unverified' })
+  })
+
   it('validates style, text and lengths', async () => {
     expect((await add({ style: 'boss' })).status).toBe(400)
     expect((await add({ text_ar: '   ' })).status).toBe(400)

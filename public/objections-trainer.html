@@ -12,14 +12,14 @@
 <style>
 :root{
   --paper:#f6f1e9; --ink:#241c14; --ink-soft:#5c5347; --line:#ded2bd; --card:#fffdf8;
-  --driver:#b5402a; --expressive:#c9821e; --amiable:#3f7d5c; --analytical:#33628f;
+  --driver:#b5402a; --expressive:#c9821e; --amiable:#3f7d5c; --analytical:#33628f; --unverified:#7a7265;
   --ok:#3f7d5c; --ok-soft:#dcece2; --no:#b5402a; --no-soft:#f4ded7; --wait:#8a6d2f; --wait-soft:#f5e3c6;
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --paper:#1c1712; --ink:#f2ece0; --ink-soft:#b7ab98; --line:#3c3327; --card:#26201a;
-    --driver:#e0705a; --expressive:#e0a94f; --amiable:#6fbb92; --analytical:#7aa8d4;
+    --driver:#e0705a; --expressive:#e0a94f; --amiable:#6fbb92; --analytical:#7aa8d4; --unverified:#a59c8e;
     --ok:#6fbb92; --ok-soft:#1f3327; --no:#e0705a; --no-soft:#3a2420; --wait:#e0a94f; --wait-soft:#3a2f18;
     color-scheme:dark;
   }
@@ -52,6 +52,7 @@ button:disabled{opacity:.5;cursor:default}
 .card{background:var(--card);border:1px solid var(--line);border-inline-start:5px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .card.driver{border-inline-start-color:var(--driver)} .card.expressive{border-inline-start-color:var(--expressive)}
 .card.amiable{border-inline-start-color:var(--amiable)} .card.analytical{border-inline-start-color:var(--analytical)}
+.card.unverified{border-inline-start-color:var(--unverified)}
 .obj{direction:rtl;text-align:right;font-size:1.05rem;line-height:1.5;min-height:58px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:620px){.grid{grid-template-columns:1fr}}
@@ -96,6 +97,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
           <option value="">All styles</option>
           <option value="driver">Driver</option><option value="expressive">Expressive</option>
           <option value="amiable">Amiable</option><option value="analytical">Analytical</option>
+          <option value="unverified">Unverified</option>
         </select>
         <input type="search" id="search" placeholder="Search text" aria-label="Search">
         <button type="button" id="exportBtn">Export CSV</button>
@@ -110,8 +112,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
 <script>
 const API = "/api/objections/trainer";
 const KEY_STORE = "objection-trainer-key";
-const STYLES = ["driver","expressive","amiable","analytical"];
-const STYLE_LABEL = {driver:"Driver",expressive:"Expressive",amiable:"Amiable",analytical:"Analytical"};
+const STYLES = ["driver","expressive","amiable","analytical","unverified"];
+const STYLE_LABEL = {driver:"Driver",expressive:"Expressive",amiable:"Amiable",analytical:"Analytical",unverified:"Unverified"};
 const STATUS_LABEL = {pending:"To review",approved:"Approved",rejected:"Rejected"};
 const $ = id => document.getElementById(id);
 

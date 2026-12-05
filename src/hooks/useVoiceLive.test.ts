@@ -57,6 +57,14 @@ describe('useVoiceLive', () => {
     await waitFor(() => expect(result.current.state).toBe('live'))
   })
 
+  it('keeps the session id the server minted for the call', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ dailyRoom: 'https://x.daily.co/r', dailyToken: 't', sessionId: 'call-1' })))
+    mockClientInstance.connect.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useVoiceLive('d1', 'en'))
+    await act(async () => { await result.current.connect('realistic') })
+    await waitFor(() => expect(result.current.sessionId).toBe('call-1'))
+  })
+
   it('goes error/mic when the pipecat client fails to connect (mic denied etc.)', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ dailyRoom: 'https://x.daily.co/r', dailyToken: 't' })))
     mockClientInstance.connect.mockRejectedValue(new Error('permission denied'))

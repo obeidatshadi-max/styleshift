@@ -6,7 +6,7 @@ import { useT, useLang } from '@/lib/i18n'
 import type { Doctor } from '@/types/game'
 import { useVoiceLive } from '@/hooks/useVoiceLive'
 import {
-  LIVE_DIFFICULTY_LEVELS, DEFAULT_LIVE_DIFFICULTY, persistableDifficulty,
+  LIVE_DIFFICULTY_LEVELS, DEFAULT_LIVE_DIFFICULTY,
   type LiveDifficulty, type LiveTranscriptTurn,
 } from '@/lib/voice-live-core'
 
@@ -29,6 +29,26 @@ const difficultyChip = (active: boolean): React.CSSProperties => ({
  * transcript the call actually produced. Used by both the normal end-of-call
  * path and the error screen — an errored call that already had real content
  * must not be reported as `turns: 0`. */
+// About 40 seconds in all, 7 reads: the agent reports after hanging up and the judge takes a few
+// seconds. Few reads, because they share the hourly 'result' allowance (60) with report reads.
+const STORED_RESULT_WAITS_MS = [3000, 3000, 4000, 5000, 6000, 8000, 10000]
+
+/** The outcome the server stored for this call, or null if none arrives in time. */
+async function waitForStoredResult(sessionId: string, signal: AbortSignal): Promise<'won' | 'escalated' | null> {
+  for (const wait of STORED_RESULT_WAITS_MS) {
+    await new Promise(resolve => setTimeout(resolve, wait))
+    const res = await fetch('/api/voice-partner/session-result', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, signal, body: JSON.stringify({ sessionId }),
+    }).catch(() => null)
+    if (res?.ok) {
+      const outcome = (await res.json().catch(() => null) as { outcome?: unknown } | null)?.outcome
+      return outcome === 'won' || outcome === 'escalated' ? outcome : null
+    }
+    if (res?.status !== 404) return null // only "not judged yet" is worth waiting for
+  }
+  return null
+}
+
 function transcriptMeta(transcript: LiveTranscriptTurn[]): { turns: number; openingCrisis: string } {
   return {
     turns: transcript.filter(entry => entry.role === 'rep').length,
@@ -39,7 +59,7 @@ function transcriptMeta(transcript: LiveTranscriptTurn[]): { turns: number; open
 export default function VoicePartnerLive({ doctor, onDone }: Props) {
   const t = useT()
   const { lang } = useLang()
-  const { state, errorKind, transcript, activity, muted, toggleMute, connect, disconnect } = useVoiceLive(doctor.id, lang)
+  const { state, errorKind, transcript, activity, muted, toggleMute, connect, disconnect, sessionId: callSessionId } = useVoiceLive(doctor.id, lang)
   const [consentChecked, setConsentChecked] = useState(false)
   const [consented, setConsented] = useState(false)
   const [difficulty, setDifficulty] = useState<LiveDifficulty>(DEFAULT_LIVE_DIFFICULTY)
@@ -66,25 +86,22 @@ export default function VoicePartnerLive({ doctor, onDone }: Props) {
     if (meta.turns === 0) {
       setResult({ outcome: 'unscored', meta }); setScoring(false); return
     }
-    const sessionId = crypto.randomUUID()
     const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 60000)
+    const timeout = setTimeout(() => controller.abort(), 90000)
     try {
+      // The voice agent reports what it heard when the call ends, and the server stores the
+      // judge's result under this call's id. Wait for that stored result.
+      const stored = callSessionId ? await waitForStoredResult(callSessionId, controller.signal) : null
+      if (stored) { setResult({ outcome: stored, meta, sessionId: callSessionId!, saved: true }); return }
+      // No stored result: score the transcript shown on screen as feedback only. It is not saved.
       const res = await fetch('/api/voice-partner/live-judge', {
         method: 'POST', headers: { 'content-type': 'application/json' }, signal: controller.signal,
-        body: JSON.stringify({ doctorId: doctor.id, difficulty, lang, sessionId, transcript: captured }),
+        body: JSON.stringify({ doctorId: doctor.id, difficulty, lang, transcript: captured }),
       })
       if (!res.ok) throw new Error('not_scored')
       const data = await res.json()
-      if (data.scored === false || !data.objectionType || !['won', 'escalated'].includes(data.outcome) || !Array.isArray(data.clearSteps) || typeof data.turnCount !== 'number') throw new Error('not_scored')
-      const saved = await fetch('/api/voice-partner/session-result', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, signal: controller.signal,
-        body: JSON.stringify({ doctorId: doctor.id, sessionId, objectionType: data.objectionType,
-          outcome: data.outcome, clearSteps: data.clearSteps, turnCount: data.turnCount,
-          difficulty: persistableDifficulty(difficulty) }),
-      }).then(r => r.ok).catch(() => false)
-      setResult({ outcome: data.outcome, meta, sessionId, saved })
-      // Win XP is added by the server when live-judge stores the result.
+      if (data.scored === false || !['won', 'escalated'].includes(data.outcome)) throw new Error('not_scored')
+      setResult({ outcome: data.outcome, meta, saved: false })
     } catch { setResult({ outcome: 'unscored', meta }) }
     finally { clearTimeout(timeout); setScoring(false) }
   }

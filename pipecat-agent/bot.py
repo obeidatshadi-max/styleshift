@@ -16,6 +16,7 @@ from pipecat.workers.runner import WorkerRunner
 
 from scenario import build_prompt
 from live_provider import create_live_provider
+from call_report import report_settings, send_report, transcript_from_messages
 
 load_dotenv(override=False)
 
@@ -65,6 +66,28 @@ async def bot(runner_args: RunnerArguments):
         deadline.cancel()
         with suppress(asyncio.CancelledError):
             await deadline
+        await report_call(body, context)
+
+
+async def report_call(body, context):
+    """Sends the call's transcript to the app, which judges and stores it. Runs on every
+    ending: the rep hangs up, the ten-minute limit, or the pipeline stops."""
+    report = report_settings(body)
+    if not report:
+        return
+    transcript = transcript_from_messages(context.get_messages())
+    if not any(turn["role"] == "rep" for turn in transcript):
+        return
+    session = body if isinstance(body, dict) else {}
+    try:
+        status = await asyncio.to_thread(
+            send_report, report, transcript, session.get("lang", "ar"), session.get("difficulty", "realistic"),
+        )
+    except Exception as error:  # never let reporting crash the agent's shutdown
+        print(f"call report failed: {error!r}")
+        return
+    if status != 200:
+        print(f"call report not accepted: {status}")
 
 if __name__ == "__main__":
     from pipecat.runner.run import main

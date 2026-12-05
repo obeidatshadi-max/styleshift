@@ -5,7 +5,9 @@ import { createServerTimer } from '@/lib/server-timing'
 export async function proxy(request: NextRequest) {
   // This function checks its own Bearer token; do not turn JSON into login HTML.
   // The hourly reminder trigger has no session; /api/push/send checks its own CRON_SECRET bearer.
-  if (request.nextUrl.pathname === '/.netlify/functions/assemblyai-proxy' || request.nextUrl.pathname === '/api/push/send') {
+  // The live voice agent has no session either; /api/voice-partner/live-transcript accepts only its signed bot token.
+  const selfAuthenticating = ['/.netlify/functions/assemblyai-proxy', '/api/push/send', '/api/voice-partner/live-transcript']
+  if (selfAuthenticating.includes(request.nextUrl.pathname)) {
     return NextResponse.next({ request })
   }
   const timer = createServerTimer()

@@ -70,18 +70,20 @@ describe('POST /api/voice-partner/live-judge', () => {
       transcript: [{ role: 'doctor', text: 'Too busy.' }, { role: 'rep', text: 'What is eating your time?' }],
     }))
     expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({ objectionType: 'doubt', outcome: 'won', clearSteps: ['listen'], turnCount: 1, saved: true })
+    expect(await res.json()).toMatchObject({ objectionType: 'doubt', outcome: 'won', clearSteps: ['listen'], turnCount: 1, saved: false })
   })
-  it('stores the judge verdict itself (a loss too), so the browser cannot drop or edit it', async () => {
+  it('stores nothing from a browser transcript: no result, no XP, no conversation rows (28 Nov review, item 8)', async () => {
     vi.stubEnv('AI_VOICE_PARTNER_LIVE_ENABLED', 'true'); vi.stubEnv('ANTHROPIC_API_KEY', 'key')
-    vi.mocked(createClient).mockResolvedValue(mockSupabase(doctor) as never)
+    const insert = vi.fn(async (_rows: unknown) => ({ error: null }))
+    vi.mocked(createClient).mockResolvedValue(mockSupabase(doctor, 'rep-1', insert) as never)
     vi.mocked(checkRateLimit).mockResolvedValue(true)
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ content: [{ text: '{"objectionType":"doubt","outcome":"escalated","clearSteps":[]}' }] })))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ content: [{ text: '{"objectionType":"doubt","outcome":"won","clearSteps":[]}' }] })))
     const sessionId = '11111111-1111-4111-8111-111111111111'
-    await POST(request({ doctorId: 'd1', difficulty: 'realistic', sessionId, transcript: [{ role: 'rep', text: 'Hello doctor' }] }))
-    expect(adminInsert).toHaveBeenCalledWith(expect.objectContaining({ id: sessionId, rep_id: 'rep-1', doctor_id: 'd1', outcome: 'escalated', turn_count: 1, difficulty: 'realistic' }))
+    const res = await POST(request({ doctorId: 'd1', difficulty: 'realistic', sessionId, transcript: [{ role: 'rep', text: 'Hello doctor' }] }))
+    expect(await res.json()).toMatchObject({ outcome: 'won', saved: false })
+    expect(adminInsert).not.toHaveBeenCalled()
+    expect(insert).not.toHaveBeenCalled()
   })
-
   // --- live difficulty vocabulary (C1) ---
   it.each(['supportive', 'realistic', 'challenging'])('accepts the live difficulty level %s', async difficulty => {
     vi.stubEnv('AI_VOICE_PARTNER_LIVE_ENABLED', 'true'); vi.stubEnv('ANTHROPIC_API_KEY', 'key')
@@ -131,35 +133,4 @@ describe('POST /api/voice-partner/live-judge', () => {
     expect(fetcher).not.toHaveBeenCalled()
   })
 
-  // --- client-supplied sessionId (C2) ---
-  it('backfills conversation_turns under the client-supplied sessionId (written by the server, not as the rep)', async () => {
-    vi.stubEnv('AI_VOICE_PARTNER_LIVE_ENABLED', 'true'); vi.stubEnv('ANTHROPIC_API_KEY', 'key')
-    const insert = vi.fn(async (_rows: unknown) => ({ error: null }))
-    vi.mocked(createClient).mockResolvedValue(mockSupabase(doctor, 'rep-1', insert) as never)
-    vi.mocked(checkRateLimit).mockResolvedValue(true)
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ content: [{ text: '{"objectionType":"doubt","outcome":"won","clearSteps":[]}' }] })))
-    const sessionId = '11111111-2222-4333-8444-555555555555'
-    await POST(request({ doctorId: 'd1', sessionId, transcript: [{ role: 'doctor', text: 'Too busy.' }, { role: 'rep', text: 'Understood.' }] }))
-    const rows = adminInsert.mock.calls[0][0] as unknown as { session_id: string; turn_index: number }[]
-    expect(rows).toHaveLength(2)
-    expect(rows.every(r => r.session_id === sessionId)).toBe(true)
-  })
-  it('falls back to a generated sessionId when the client sends none', async () => {
-    vi.stubEnv('AI_VOICE_PARTNER_LIVE_ENABLED', 'true'); vi.stubEnv('ANTHROPIC_API_KEY', 'key')
-    const insert = vi.fn(async (_rows: unknown) => ({ error: null }))
-    vi.mocked(createClient).mockResolvedValue(mockSupabase(doctor, 'rep-1', insert) as never)
-    vi.mocked(checkRateLimit).mockResolvedValue(true)
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ content: [{ text: '{"objectionType":"doubt","outcome":"won","clearSteps":[]}' }] })))
-    await POST(request({ doctorId: 'd1', transcript: [{ role: 'rep', text: 'Understood.' }] }))
-    const rows = adminInsert.mock.calls[0][0] as unknown as { session_id: string }[]
-    expect(rows[0].session_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
-  })
-  it('rejects a malformed sessionId rather than writing it as a row id', async () => {
-    vi.stubEnv('AI_VOICE_PARTNER_LIVE_ENABLED', 'true'); vi.stubEnv('ANTHROPIC_API_KEY', 'key')
-    vi.mocked(createClient).mockResolvedValue(mockSupabase(doctor) as never)
-    vi.mocked(checkRateLimit).mockResolvedValue(true)
-    const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher)
-    expect((await POST(request({ doctorId: 'd1', sessionId: 'not-a-uuid', transcript: [{ role: 'rep', text: 'Hi' }] }))).status).toBe(400)
-    expect(fetcher).not.toHaveBeenCalled()
-  })
 })

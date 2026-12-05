@@ -117,6 +117,9 @@ export default function GameHome({ xp, badges, earnedLevels, decisions, correct,
   const dailyPanelView = (playButton: boolean) => (
     daily && panel(playButton ? t('daily.title') : t('daily.leaderboard'),
       <>
+        {/* Without a play button this panel sits under "More" while the top card already explains today's
+            challenge and streak, so here it is only the leaderboard (review 2026-11-28 item 4). */}
+        {playButton && <>
         <div style={{ color:'var(--ink-dim)', fontSize:14, lineHeight:1.5, marginBottom:12 }}>{t('daily.subtitle')}</div>
         <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, flexWrap:'wrap', marginBottom:14 }}>
           <div style={{ fontFamily:'var(--mono)', fontSize:16, letterSpacing: 'normal', color:(daily.self?.streak ?? 0) > 0 ? 'var(--amber)' : 'var(--ink-dim)' }}>
@@ -141,6 +144,7 @@ export default function GameHome({ xp, badges, earnedLevels, decisions, correct,
             {t('daily.streakRisk', { n: daily.self!.streak })}
           </div>
         )}
+        </>}
         {playButton && <div style={{ fontFamily:'var(--mono)', fontSize:14, letterSpacing: 'normal', textTransform:'none', color:'var(--ink-dim)', marginBottom:8 }}>{t('daily.leaderboard')}</div>}
         {daily.standings.length === 0 ? (
           <div style={{ color:'var(--ink-dim)', fontSize:14 }}>{t('daily.empty')}</div>

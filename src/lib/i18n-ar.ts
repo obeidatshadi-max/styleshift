@@ -248,7 +248,7 @@ const AR: Dict = {
   'daily.doneToday': 'أُنجز اليوم — نراك غداً!',
   'daily.streakActive': '🔥 سلسلة {n} يوم',
   'daily.streakNone': 'ابدأ سلسلتك اليوم',
-  'daily.leaderboard': 'ترتيب الفريق',
+  'daily.leaderboard': 'ترتيب تحدي اليوم',
   'daily.you': 'أنت',
   'daily.empty': 'لم يلعب أحد اليوم بعد — كن الأول.',
   'daily.resultCorrect': 'قراءة صحيحة 🎯',

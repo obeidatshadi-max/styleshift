@@ -1,5 +1,5 @@
 import type { createAdminClient } from '@/lib/supabase-admin'
-import { isClearStep, type ClearStep, type ObjectionType } from '@/lib/voice-partner-core'
+import { isClearStep, isObjectionType, isPhysicianState, type ClearStep, type ObjectionType, type PhysicianState } from '@/lib/voice-partner-core'
 import { XP_VALUES } from '@/lib/game-core'
 import { awardXp } from '@/lib/xp-server'
 
@@ -9,10 +9,11 @@ import { awardXp } from '@/lib/xp-server'
 // rep_id from the authenticated user. Migration 20261112120000 removes reps' own insert
 // rights on conversation_turns and voice_partner_sessions.
 //
-// Still not proven: that the conversation the judge saw is real. Turn-based history is
-// still sent by the browser each turn, and the live call's transcript is assembled in the
-// browser. What is proven: the outcome, turn count and CLEAR steps stored for a session are
-// the server judge's, and a lost session is stored whether or not the browser reports it.
+// Turn-based practice (2026-12-05): once the server has stored a session's rows, the judge
+// reads the conversation, the doctor's state and the CLEAR steps from those rows, not from
+// what the browser resends. Still not proven: the live call's transcript, which is assembled
+// in the browser. What is proven: the outcome, turn count and CLEAR steps stored for a session
+// are the server judge's, and a lost session is stored whether or not the browser reports it.
 
 type Admin = ReturnType<typeof createAdminClient>
 
@@ -28,25 +29,43 @@ export interface SessionState {
   clearSteps: ClearStep[]
   /** The judge already resolved this session (its result row exists). */
   resolved: boolean
+  /** The conversation as the server stored it, oldest first. */
+  history: { role: 'doctor' | 'rep'; text: string }[]
+  /** The doctor's state after the last stored row, or null when none is stored. */
+  state: PhysicianState | null
+  /** Objection type of the session's first stored row. */
+  objectionType: ObjectionType | null
 }
 
 /** What the server itself stored for this session so far. Everything here comes from rows
  * written with the service role, never from what the browser resends. */
 export async function sessionState(admin: Admin, sessionId: string, repId: string): Promise<SessionState> {
   const [turns, result] = await Promise.all([
-    admin.from('conversation_turns').select('turn_index, role, clear_steps_hit, doctor_id')
+    admin.from('conversation_turns').select('turn_index, role, text, clear_steps_hit, doctor_id, objection_type, trust, skepticism, engagement, time_pressure')
       .eq('session_id', sessionId).eq('rep_id', repId),
     // Scoped to the rep: another rep's row with the same id must never mark this session resolved.
     admin.from('voice_partner_sessions').select('id').eq('id', sessionId).eq('rep_id', repId).maybeSingle(),
   ])
-  const rows = ((turns.data ?? []) as { turn_index: number; role: string; clear_steps_hit: unknown; doctor_id: string | null }[])
-    .sort((a, b) => a.turn_index - b.turn_index)
+  const rows = ((turns.data ?? []) as StoredTurn[]).sort((a, b) => a.turn_index - b.turn_index)
   const rep = rows.filter(r => r.role === 'rep')
   const steps = rep.flatMap(r => (Array.isArray(r.clear_steps_hit) ? r.clear_steps_hit.filter(isClearStep) : []))
+  const history = rows
+    .filter(r => (r.role === 'doctor' || r.role === 'rep') && typeof r.text === 'string' && r.text.trim())
+    .map(r => ({ role: r.role as 'doctor' | 'rep', text: r.text as string }))
+  const last = rows[rows.length - 1]
+  const lastState = last && { trust: last.trust, skepticism: last.skepticism, engagement: last.engagement, timePressure: last.time_pressure }
+  const objection = rows[0]?.objection_type
   return {
     started: rows.length > 0, doctorId: rows[0]?.doctor_id ?? null, rowCount: rows.length,
     count: rep.length, clearSteps: [...new Set(steps)], resolved: !!result.data,
+    history, state: isPhysicianState(lastState) ? lastState : null,
+    objectionType: isObjectionType(objection) ? objection : null,
   }
+}
+
+interface StoredTurn {
+  turn_index: number; role: string; text: unknown; clear_steps_hit: unknown; doctor_id: string | null
+  objection_type: unknown; trust: unknown; skepticism: unknown; engagement: unknown; time_pressure: unknown
 }
 
 export interface ResolvedSession {

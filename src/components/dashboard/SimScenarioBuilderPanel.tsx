@@ -5,6 +5,7 @@ import { SPECIALTIES, SPECIALTY_ORDER } from '@/lib/game-core'
 import { SPECIALTIES_AR } from '@/lib/game-core-ar'
 import { useLang, useT } from '@/lib/i18n'
 import { useDashT, type DashKey } from '@/lib/i18n-dashboard'
+import { localizeServerErrors } from '@/lib/server-errors-ar'
 import { previewScenario, doctorFromScenario } from '@/lib/scenario-persona'
 import { OBJECTION_TYPES, type ObjectionType } from '@/lib/voice-partner-core'
 import { COMPETENCIES, type Competency } from '@/schemas/observation'
@@ -164,7 +165,7 @@ export default function SimScenarioBuilderPanel({ reps }: { reps: Array<{ id: st
     const res = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).catch(() => null)
     setBusy(false)
     if (!res) { setErrors([t('kp.netErr')]); return false }
-    if (!res.ok) { const d = await res.json().catch(() => null); setErrors(d?.errors ?? [t('kp.reqErr')]); return false }
+    if (!res.ok) { const d = await res.json().catch(() => null); setErrors(localizeServerErrors(d?.errors ?? [t('kp.reqErr')], lang)); return false }
     return true
   }
 

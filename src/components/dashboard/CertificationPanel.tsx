@@ -5,6 +5,7 @@ import {
 } from '@/lib/certification'
 import { useLang } from '@/lib/i18n'
 import { useDashT, type DashKey } from '@/lib/i18n-dashboard'
+import { serverErrorAr } from '@/lib/server-errors-ar'
 
 // Manager view: set the requirements, see each rep against them, issue or withdraw certificates,
 // and read the audit trail. English only, like the other dashboard panels.
@@ -81,7 +82,7 @@ export default function CertificationPanel({ initial }: { initial?: Overview }) 
       if (!res.ok) {
         setMessage(out.error === 'already_certified' ? t('cert.already')
           : out.error === 'criteria_not_met' ? t('cert.notMet')
-          : out.error ?? t('cert.saveFailed'))
+          : out.error ? (lang === 'ar' ? serverErrorAr(out.error) : out.error) : t('cert.saveFailed'))
         return
       }
       setMessage(done); setExceptionFor(null); await load()

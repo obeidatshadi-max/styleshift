@@ -1,6 +1,8 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import { KM_MAX_MESSAGE, KM_STYLES, type Versions } from '@/lib/key-message'
+import { useDashT } from '@/lib/i18n-dashboard'
+import type { StyleKey } from '@/types/game'
 
 interface Shared { repName: string | null; style: string; text: string; createdAt: string }
 interface Msg { id: string; text: string; mode?: string; versions: Versions | null; dueDate: string | null; total: number; completed: number; shared: Shared[] }
@@ -10,7 +12,6 @@ const inputStyle: React.CSSProperties = { background: 'var(--surface-subtle)', b
 const labelStyle: React.CSSProperties = { fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '.15em', textTransform: 'uppercase', color: 'var(--ink-dim)', margin: '12px 0 6px', display: 'block' }
 const primaryBtn: React.CSSProperties = { cursor: 'pointer', fontFamily: 'var(--mono)', fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', border: '1px solid var(--cyan)', background: 'var(--cyan)', color: 'var(--on-accent)', borderRadius: 10, padding: '10px 14px', fontWeight: 700 }
 const ghostBtn: React.CSSProperties = { cursor: 'pointer', fontFamily: 'var(--mono)', fontSize: 11, letterSpacing: '.1em', textTransform: 'uppercase', border: '1px solid var(--line)', background: 'none', color: 'var(--ink-dim)', borderRadius: 10, padding: '8px 12px' }
-const STYLE_NAME: Record<string, string> = { driver: 'Driver', expressive: 'Expressive', amiable: 'Amiable', analytical: 'Analytical' }
 
 /** Manager side of key-message practice. Sets a message for everyone or chosen reps, and sees who finished.
  * Hidden unless the feature is on. A rep's practice text appears here only when that rep chose to share it. */
@@ -24,6 +25,8 @@ export default function KeyMessagePanel() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
+  const t = useDashT()
+  const styleName = (k: string) => (['driver', 'expressive', 'amiable', 'analytical'].includes(k) ? t(`style.${k as StyleKey}`) : k)
 
   const load = useCallback(async () => {
     const res = await fetch('/api/key-messages').catch(() => null)
@@ -41,7 +44,7 @@ export default function KeyMessagePanel() {
       body: JSON.stringify({ text, mode, dueDate: due || null, repIds: everyone ? null : picked }),
     }).catch(() => null)
     setBusy(false)
-    if (!res?.ok) { setError(res?.status === 429 ? 'Too many requests. Wait a little and try again.' : 'Could not create the message. Try again.'); return }
+    if (!res?.ok) { setError(res?.status === 429 ? t('km.tooMany') : t('km.failed')); return }
     setText(''); setDue(''); setPicked([]); setEveryone(true); setMode('written')
     await load()
   }
@@ -50,58 +53,57 @@ export default function KeyMessagePanel() {
   return (
     <div>
       <p style={{ color: 'var(--ink-dim)', fontSize: 13, lineHeight: 1.55, margin: '0 0 8px' }}>
-        Set one key message. The app writes a version for each of the four social styles, and each rep practises by writing their own.
-        You see who finished. You see a rep&apos;s text only if they choose to share it.
+        {t('km.intro')}
       </p>
 
-      <label style={labelStyle} htmlFor="km-text">Key message</label>
+      <label style={labelStyle} htmlFor="km-text">{t('km.message')}</label>
       <textarea id="km-text" rows={3} maxLength={KM_MAX_MESSAGE} value={text} onChange={e => setText(e.target.value)} style={inputStyle} />
-      <div style={{ ...labelStyle, margin: '4px 0 0' }}>{KM_MAX_MESSAGE - text.length} characters left</div>
+      <div style={{ ...labelStyle, margin: '4px 0 0' }}>{t('km.left', { n: KM_MAX_MESSAGE - text.length })}</div>
 
-      <span style={labelStyle}>Reps</span>
+      <span style={labelStyle}>{t('league.reps')}</span>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" aria-pressed={everyone} onClick={() => setEveryone(true)} style={chip(everyone)}>Everyone</button>
+        <button type="button" aria-pressed={everyone} onClick={() => setEveryone(true)} style={chip(everyone)}>{t('km.everyone')}</button>
         {data.reps.map(r => {
           const on = !everyone && picked.includes(r.id)
-          return <button type="button" key={r.id} aria-pressed={on} onClick={() => { setEveryone(false); setPicked(p => p.includes(r.id) ? p.filter(x => x !== r.id) : [...p, r.id]) }} style={chip(on)}>{r.name ?? 'Rep'}</button>
+          return <button type="button" key={r.id} aria-pressed={on} onClick={() => { setEveryone(false); setPicked(p => p.includes(r.id) ? p.filter(x => x !== r.id) : [...p, r.id]) }} style={chip(on)}>{r.name ?? t('dash.rep')}</button>
         })}
       </div>
 
-      <span style={labelStyle}>How should reps practise it?</span>
+      <span style={labelStyle}>{t('km.how')}</span>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" aria-pressed={mode === 'written'} onClick={() => setMode('written')} style={chip(mode === 'written')}>Write it</button>
-        <button type="button" aria-pressed={mode === 'verbal'} onClick={() => setMode('verbal')} style={chip(mode === 'verbal')}>Say it aloud</button>
+        <button type="button" aria-pressed={mode === 'written'} onClick={() => setMode('written')} style={chip(mode === 'written')}>{t('km.write')}</button>
+        <button type="button" aria-pressed={mode === 'verbal'} onClick={() => setMode('verbal')} style={chip(mode === 'verbal')}>{t('km.say')}</button>
       </div>
 
-      <label style={labelStyle} htmlFor="km-due">Due date (optional)</label>
+      <label style={labelStyle} htmlFor="km-due">{t('km.due')}</label>
       <input id="km-due" type="date" value={due} onChange={e => setDue(e.target.value)} style={{ ...inputStyle, width: 'auto' }} />
 
       <div style={{ marginTop: 14 }}>
-        <button disabled={busy || !text.trim() || (!everyone && picked.length === 0)} onClick={() => void create()} style={primaryBtn}>{busy ? 'Writing the four versions...' : 'Create and assign'}</button>
+        <button disabled={busy || !text.trim() || (!everyone && picked.length === 0)} onClick={() => void create()} style={primaryBtn}>{busy ? t('km.writing') : t('km.create')}</button>
       </div>
       {error && <p role="alert" style={{ color: 'var(--red)', fontSize: 13 }}>{error}</p>}
 
       <div style={{ display: 'grid', gap: 10, marginTop: 18 }}>
-        {data.messages.length === 0 && <p style={{ color: 'var(--ink-dim)', fontSize: 13 }}>No key messages set yet.</p>}
+        {data.messages.length === 0 && <p style={{ color: 'var(--ink-dim)', fontSize: 13 }}>{t('km.none')}</p>}
         {data.messages.map(m => (
           <div key={m.id} style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 12 }}>
             <div dir="auto" style={{ fontSize: 14, lineHeight: 1.5 }}>{m.text}</div>
             <div style={{ ...labelStyle, margin: '8px 0' }}>
-              {m.completed} of {m.total} finished{m.mode === 'verbal' ? ' · say it aloud' : ''}{m.dueDate ? ` · due ${m.dueDate}` : ''}
+              {t('km.finished', { done: m.completed, total: m.total })}{m.mode === 'verbal' ? ` · ${t('km.sayShort')}` : ''}{m.dueDate ? ` · ${t('assign.due', { date: m.dueDate })}` : ''}
             </div>
-            <button onClick={() => setOpenId(openId === m.id ? null : m.id)} aria-expanded={openId === m.id} style={ghostBtn}>{openId === m.id ? 'Hide details' : 'Show details'}</button>
+            <button onClick={() => setOpenId(openId === m.id ? null : m.id)} aria-expanded={openId === m.id} style={ghostBtn}>{openId === m.id ? t('km.hide') : t('km.show')}</button>
             {openId === m.id && <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
               {m.versions && KM_STYLES.map(k => (
                 <div key={k} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}>
-                  <div style={{ ...labelStyle, margin: '0 0 4px' }}>{STYLE_NAME[k]}</div>
+                  <div style={{ ...labelStyle, margin: '0 0 4px' }}>{styleName(k)}</div>
                   <div dir="auto" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{m.versions![k]}</div>
                 </div>
               ))}
-              <div style={{ ...labelStyle, margin: '8px 0 0' }}>Shared by reps ({m.shared.length})</div>
-              {m.shared.length === 0 && <div style={{ color: 'var(--ink-dim)', fontSize: 13 }}>No rep has shared an attempt.</div>}
+              <div style={{ ...labelStyle, margin: '8px 0 0' }}>{t('km.shared', { n: m.shared.length })}</div>
+              {m.shared.length === 0 && <div style={{ color: 'var(--ink-dim)', fontSize: 13 }}>{t('km.noShared')}</div>}
               {m.shared.map((s, i) => (
                 <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}>
-                  <div style={{ ...labelStyle, margin: '0 0 4px' }}>{s.repName ?? 'Rep'} · {STYLE_NAME[s.style] ?? s.style}</div>
+                  <div style={{ ...labelStyle, margin: '0 0 4px' }}>{s.repName ?? t('dash.rep')} · {styleName(s.style)}</div>
                   <div dir="auto" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{s.text}</div>
                 </div>
               ))}

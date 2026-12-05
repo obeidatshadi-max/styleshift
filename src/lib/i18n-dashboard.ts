@@ -5,6 +5,7 @@
  * native speaker. Values may contain {param} placeholders. */
 import { useCallback } from 'react'
 import { useLang } from '@/lib/i18n'
+import { BUILD_AR, BUILD_EN } from '@/lib/i18n-dashboard-builders'
 
 export const DASH_EN = {
   // Header, KPI strip, panel titles
@@ -38,7 +39,6 @@ export const DASH_EN = {
   'dash.panel.activity': 'Activity This Week',
   'dash.panel.invite': 'Invite Link',
   'dash.invite.hint': 'Share this link with reps to join your team.',
-  'dash.englishOnly': 'This section is in English for now.',
   'dash.rep': 'Rep',
   'dash.unnamedRep': 'Unnamed rep',
 
@@ -233,9 +233,9 @@ export const DASH_EN = {
   'metric.clearStepsPerTurn': 'CLEAR steps/turn',
 } as const
 
-export type DashKey = keyof typeof DASH_EN
+export type DashKey = keyof typeof DASH_EN | keyof typeof BUILD_EN
 
-export const DASH_AR: Record<DashKey, string> = {
+export const DASH_AR: Record<keyof typeof DASH_EN, string> = {
   'dash.kicker': 'لوحة المدير',
   'dash.recognize': '🏆 كرّم الأول',
   'dash.report': '🖨 التقرير',
@@ -266,7 +266,6 @@ export const DASH_AR: Record<DashKey, string> = {
   'dash.panel.activity': 'النشاط هذا الأسبوع',
   'dash.panel.invite': 'رابط الدعوة',
   'dash.invite.hint': 'شارك هذا الرابط مع المندوبين لينضموا إلى فريقك.',
-  'dash.englishOnly': 'هذا القسم بالإنجليزية حالياً.',
   'dash.rep': 'مندوب',
   'dash.unnamedRep': 'مندوب بلا اسم',
 
@@ -449,6 +448,9 @@ export const DASH_AR: Record<DashKey, string> = {
   'metric.clearStepsPerTurn': 'خطوات CLEAR لكل رد',
 }
 
+const ALL_EN: Record<DashKey, string> = { ...DASH_EN, ...BUILD_EN }
+const ALL_AR: Record<DashKey, string> = { ...DASH_AR, ...BUILD_AR }
+
 export function dashFormat(template: string, params?: Record<string, string | number>): string {
   if (!params) return template
   return template.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k] ?? `{${k}}`))
@@ -458,7 +460,7 @@ export function dashFormat(template: string, params?: Record<string, string | nu
 export function useDashT() {
   const { lang } = useLang()
   return useCallback(
-    (key: DashKey, params?: Record<string, string | number>) => dashFormat((lang === 'ar' ? DASH_AR : DASH_EN)[key], params),
+    (key: DashKey, params?: Record<string, string | number>) => dashFormat((lang === 'ar' ? ALL_AR : ALL_EN)[key] ?? key, params),
     [lang]
   )
 }

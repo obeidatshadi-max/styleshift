@@ -5,7 +5,7 @@ import LangToggle from '@/components/LangToggle'
 import { useLang } from '@/lib/i18n'
 import { useDashT, type DashKey } from '@/lib/i18n-dashboard'
 
-export function Panel({ titleKey, englishOnly, children }: { titleKey: DashKey; englishOnly?: boolean; children: React.ReactNode }) {
+export function Panel({ titleKey, children }: { titleKey: DashKey; children: React.ReactNode }) {
   const t = useDashT()
   const { lang } = useLang()
   return (
@@ -14,11 +14,7 @@ export function Panel({ titleKey, englishOnly, children }: { titleKey: DashKey; 
         <span style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--cyan)', boxShadow: 'var(--glow-cyan)', display: 'inline-block' }} />
         {t(titleKey)}
       </div>
-      {englishOnly && lang === 'ar' && (
-        <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--ink-dim)' }}>{t('dash.englishOnly')}</p>
-      )}
-      {/* An English-only body keeps left-to-right layout inside the right-to-left page. */}
-      {englishOnly && lang === 'ar' ? <div dir="ltr" lang="en">{children}</div> : children}
+      {children}
     </section>
   )
 }

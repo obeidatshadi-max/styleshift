@@ -17,7 +17,7 @@ describe('rankGroupMembers', () => {
   it('falls back to null xp/name safely', () => {
     const rows = [{ id: 'a', display_name: null, xp: null }]
     const out = rankGroupMembers(rows, 'a')
-    expect(out.standings[0]).toEqual({ id: 'a', name: 'Rep', xp: 0, isSelf: true })
+    expect(out.standings[0]).toEqual({ id: 'a', name: null, xp: 0, isSelf: true })
   })
 
   it('selfRank is null when the caller is not among the rows', () => {

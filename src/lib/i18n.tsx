@@ -390,6 +390,7 @@ const EN: Dict = {
   'rank.subtitle': 'How your team compares, by total XP.',
   'rank.yourPosition': "You're #{n} of {total} on your team.",
   'rank.you': 'You',
+  'rank.unnamed': 'Rep',
   // profile photo
   'avatar.title': 'Your photo',
   'avatar.hint': 'Add a photo. It shows on your recognition card if you are top of the team.',

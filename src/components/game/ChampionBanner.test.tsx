@@ -43,4 +43,20 @@ describe('ChampionBanner', () => {
     expect(container.textContent).toContain('⬇ Download card (PNG)')
     expect(container.textContent).toContain('This Week · December 2026 · StyleShift · Social Style Mastery')
   })
+
+  it('names a rep who has not set a name in the app language, never the English word in Arabic', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ weekly: { name: null, avatarUrl: null, periodXp: 10 }, daily: { name: null, avatarUrl: null, periodXp: 5 } }) })))
+    localStorage.setItem('styleshift_lang', 'ar')
+    const { container } = render(<ChampionBanner companyName="شركة" period="كانون الأول 2026" />, { wrapper: LanguageProvider })
+    await waitFor(() => expect(container.textContent).toContain('متصدّر اليوم: مندوب'))
+    fireEvent.click(screen.getByText('بطل الأسبوع', { exact: false }))
+    await waitFor(() => expect(container.textContent).toContain('بطل StyleShift'))
+    expect(latinWords(container)).toEqual([])
+  })
+
+  it('keeps "Rep" for a rep with no name in English', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ weekly: { name: null, avatarUrl: null, periodXp: 10 }, daily: null }) })))
+    const { container } = render(<ChampionBanner companyName="Co" period="December 2026" />, { wrapper: LanguageProvider })
+    await waitFor(() => expect(container.textContent).toContain('Rep'))
+  })
 })

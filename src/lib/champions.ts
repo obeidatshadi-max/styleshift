@@ -3,7 +3,7 @@ import { dailySince, weeklySince, pickChampion, type XpRow } from '@/lib/champio
 
 export interface Champion {
   id: string
-  name: string
+  name: string | null // null = rep has not set a name; the screen shows a translated fallback
   avatarUrl: string | null
   periodXp: number
 }
@@ -56,7 +56,7 @@ export async function getChampions(userId: string): Promise<Champions> {
     const p = meta.get(picked.id)
     return {
       id: picked.id,
-      name: p?.display_name ?? 'Rep',
+      name: p?.display_name ?? null,
       avatarUrl: p?.avatar_url ?? null,
       periodXp: picked.periodXp,
     }

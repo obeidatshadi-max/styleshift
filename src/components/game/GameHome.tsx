@@ -149,7 +149,7 @@ export default function GameHome({ xp, badges, earnedLevels, decisions, correct,
             {daily.standings.slice(0, 6).map((st, i) => (
               <div key={st.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'8px 10px', borderRadius:10, border:'1px solid var(--line)', background: st.isSelf ? 'var(--accent-soft)' : 'var(--surface-subtle)' }}>
                 <span style={{ fontFamily:'var(--mono)', fontSize:14, color:'var(--ink-dim)', width:18, textAlign:'center' }}>{i + 1}</span>
-                <span style={{ flex:1, fontSize:16, color: st.isSelf ? 'var(--cyan)' : 'var(--ink)' }}>{st.isSelf ? t('daily.you') : (st.name || '—')}</span>
+                <span style={{ flex:1, fontSize:16, color: st.isSelf ? 'var(--cyan)' : 'var(--ink)' }}>{st.isSelf ? t('daily.you') : (st.name || t('rank.unnamed'))}</span>
                 {st.doneToday && <span style={{ color:'var(--green)', fontSize:14 }}>✓</span>}
                 <span style={{ fontFamily:'var(--mono)', fontSize:14, color: st.streak > 0 ? 'var(--amber)' : 'var(--ink-dim)' }}>🔥 {st.streak}</span>
               </div>
@@ -347,7 +347,7 @@ export default function GameHome({ xp, badges, earnedLevels, decisions, correct,
                     <span style={{ fontFamily:'var(--mono)', fontSize:16, width:24, textAlign:'center' }}>{medal ?? <span style={{ color:'var(--ink-dim)' }}>{i + 1}</span>}</span>
                     <span style={{ flex:1, minWidth:0 }}>
                       <span style={{ display:'block', fontSize:16, color: s.isSelf ? 'var(--cyan)' : 'var(--ink)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
-                        {s.isSelf ? t('rank.you') : (s.name || '—')}
+                        {s.isSelf ? t('rank.you') : (s.name || t('rank.unnamed'))}
                       </span>
                       <span style={{ fontFamily:'var(--mono)', fontSize:14, letterSpacing: 'normal', color:'var(--ink-dim)', textTransform:'none' }}>{rankTitle(s.xp)}</span>
                     </span>

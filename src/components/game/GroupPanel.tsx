@@ -59,7 +59,7 @@ export default function GroupPanel() {
           {standings.standings.map((s, i) => (
             <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--line)', background: s.isSelf ? 'var(--accent-soft)' : 'var(--surface-subtle)' }}>
               <span style={{ fontFamily: 'var(--mono)', fontSize: 14, color: 'var(--ink-dim)', width: 18, textAlign: 'center' }}>{i + 1}</span>
-              <span style={{ flex: 1, fontSize: 16, color: s.isSelf ? 'var(--cyan)' : 'var(--ink)' }}>{s.isSelf ? t('rank.you') : (s.name || '—')}</span>
+              <span style={{ flex: 1, fontSize: 16, color: s.isSelf ? 'var(--cyan)' : 'var(--ink)' }}>{s.isSelf ? t('rank.you') : (s.name || t('rank.unnamed'))}</span>
               <span style={{ fontFamily: 'var(--mono)', fontSize: 14, color: 'var(--ink-dim)' }}>{s.xp.toLocaleString()} XP</span>
             </div>
           ))}

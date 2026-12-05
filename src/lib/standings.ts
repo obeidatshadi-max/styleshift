@@ -2,7 +2,7 @@ import { createAdminClient } from '@/lib/supabase-admin'
 
 export interface Standing {
   id: string
-  name: string
+  name: string | null // null = rep has not set a name; the screen shows a translated fallback
   xp: number
   isSelf: boolean
 }
@@ -32,7 +32,7 @@ export async function getStandings(userId: string): Promise<Standings> {
   // No company yet → the rep is their own (only) standing.
   if (!me?.company_id) {
     return {
-      standings: [{ id: userId, name: me?.display_name ?? 'You', xp: me?.xp ?? 0, isSelf: true }],
+      standings: [{ id: userId, name: me?.display_name ?? null, xp: me?.xp ?? 0, isSelf: true }],
       selfRank: 1,
       teamSize: 1,
     }
@@ -46,7 +46,7 @@ export async function getStandings(userId: string): Promise<Standings> {
 
   const standings: Standing[] = (peers ?? []).map(p => ({
     id: p.id,
-    name: p.display_name ?? 'Rep',
+    name: p.display_name ?? null,
     xp: p.xp ?? 0,
     isSelf: p.id === userId,
   }))

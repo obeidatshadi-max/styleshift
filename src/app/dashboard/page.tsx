@@ -33,19 +33,8 @@ import { getBehavioralTrendsForReps } from '@/lib/behavioral-trends-dashboard'
 import WeeklyDigestPanel from '@/components/dashboard/WeeklyDigestPanel'
 import SharedByRepsPanel from '@/components/dashboard/SharedByRepsPanel'
 import { getSharedItems } from '@/lib/manager-share'
+import { Panel, DashHeader, Kpis, InviteHint } from '@/components/dashboard/DashChrome'
 import { buildWeeklyDigest, getRecentSessions } from '@/lib/weekly-digest'
-
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section style={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 16, padding: 16, boxShadow: 'var(--shadow)', minWidth: 0 }}>
-      <div style={{ fontFamily: 'var(--mono)', fontSize: 12, letterSpacing: '.3em', textTransform: 'uppercase', color: 'var(--cyan)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-        <span style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--cyan)', boxShadow: 'var(--glow-cyan)', display: 'inline-block' }} />
-        {title}
-      </div>
-      {children}
-    </section>
-  )
-}
 
 export default async function DashboardPage() {
   const supabase = await createClient()
@@ -66,6 +55,8 @@ export default async function DashboardPage() {
   // Only what reps chose to share, limited to this manager's own reps.
   const sharedItems = await getSharedItems(stats.companyId, stats.reps.map(r => r.id))
   const nowMs = Date.now()
+  // English focus label -> the insight it came from, so the panel can show the label in Arabic.
+  const focusInsights = Object.fromEntries([...behavioralTrends.values()].map(t => t.mastermindInsights[0]).filter(i => !!i).map(i => [i.experiment.label, i]))
   const digest = buildWeeklyDigest({
     shared: sharedItems.map(i => ({ repId: i.repId, practisedAt: i.practisedAt })),
     companyName: stats.companyName, reps: stats.reps, nowMs,
@@ -83,80 +74,49 @@ export default async function DashboardPage() {
   return (
     <div style={{ position: 'relative', zIndex: 1, maxWidth: 1040, margin: '0 auto', padding: 14 }}>
 
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0 18px', flexWrap: 'wrap', gap: 10 }}>
-        <div>
-          <div style={{ fontFamily: 'var(--mono)', fontSize: 11, letterSpacing: '.45em', color: 'var(--cyan)', textTransform: 'uppercase' }}>Manager Dashboard</div>
-          <h1 style={{ fontSize: 'clamp(20px,4vw,32px)', fontWeight: 800, marginTop: 4 }}>
-            STYLE<span style={{ color: 'var(--cyan)' }}>SHIFT</span>
-          </h1>
-        </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {process.env.IHIA_ENABLED === 'true' && <a href="/ihia" style={{ color: 'var(--cyan)', padding: '10px 16px' }}>Iraqi Healthcare Intelligence</a>}
-          <a href="/dashboard/recognition" style={{ background: '#e8c060', color: '#1a1402', border: '1px solid #e8c060', borderRadius: 10, padding: '10px 16px', fontFamily: 'var(--mono)', fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', fontWeight: 700 }}>
-            🏆 Recognize #1
-          </a>
-          <a href="/dashboard/report" style={{ background: 'var(--cyan)', color: 'var(--on-accent)', border: '1px solid var(--cyan)', borderRadius: 10, padding: '10px 16px', fontFamily: 'var(--mono)', fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', fontWeight: 700 }}>
-            🖨 Report
-          </a>
-          <a href="/play" style={{ background: 'transparent', color: 'var(--cyan)', border: '1px solid var(--cyan)', borderRadius: 10, padding: '10px 16px', fontFamily: 'var(--mono)', fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>
-            ← Game
-          </a>
-        </div>
-      </header>
+      <DashHeader ihia={process.env.IHIA_ENABLED === 'true'} />
 
-      {/* KPI strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 12, marginBottom: 14 }}>
-        {[
-          { label: 'Total Reps', val: stats?.reps.length ?? 0, color: 'var(--cyan)' },
-          { label: 'Avg Accuracy', val: stats?.reps.length ? `${avgAccuracy}%` : '—', color: 'var(--green)' },
-          { label: 'Need Coaching', val: flagCount, color: flagCount > 0 ? 'var(--red)' : 'var(--green)' },
-        ].map(k => (
-          <div key={k.label} style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 14, background: 'rgba(0,0,0,.2)', textAlign: 'center' }}>
-            <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '.18em', textTransform: 'uppercase', color: 'var(--ink-dim)' }}>{k.label}</div>
-            <div style={{ fontFamily: 'var(--mono)', fontSize: 28, fontWeight: 700, margin: '6px 0 2px', color: k.color }}>{k.val}</div>
-          </div>
-        ))}
-      </div>
+      <Kpis total={stats?.reps.length ?? 0} avgAccuracy={avgAccuracy} flagCount={flagCount} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <Panel title="This Week"><WeeklyDigestPanel digest={digest} /></Panel>
-        <Panel title="Shared by Reps">
+        <Panel titleKey="dash.panel.thisWeek"><WeeklyDigestPanel digest={digest} companyName={stats.companyName} focusInsights={focusInsights} /></Panel>
+        <Panel titleKey="dash.panel.shared">
           <SharedByRepsPanel items={sharedItems} repNames={Object.fromEntries(stats.reps.map(r => [r.id, r.display_name]))} />
         </Panel>
-        <Panel title="Team Pulse"><TeamPulsePanel pulse={pulse} siteUrl={siteUrl} /></Panel>
-        {leagueBoard && <Panel title="Team League"><LeagueBoardPanel board={leagueBoard} /></Panel>}
+        <Panel titleKey="dash.panel.pulse"><TeamPulsePanel pulse={pulse} siteUrl={siteUrl} /></Panel>
+        {leagueBoard && <Panel titleKey="dash.panel.league"><LeagueBoardPanel board={leagueBoard} /></Panel>}
         <CoachingQueueAndAssign
           queue={coachingQueue} current={assignment}
           reps={stats.reps.map(r => ({ id: r.id, name: r.display_name }))}
         />
-        <Panel title="Company Scenarios"><ScenarioEditorPanel /></Panel>
+        <Panel titleKey="dash.panel.scenarios" englishOnly><ScenarioEditorPanel /></Panel>
         {scenarioBuilderEnabled() && (
-          <Panel title="Simulation Scenarios">
+          <Panel titleKey="dash.panel.sim" englishOnly>
             <SimScenarioBuilderPanel reps={stats.reps.map(r => ({ id: r.id, name: r.display_name }))} />
           </Panel>
         )}
-        {keyMessageEnabled() && <Panel title="Key Message Practice"><KeyMessagePanel /></Panel>}
-        {methodologyBuilderEnabled() && <Panel title="Selling Methodology"><MethodologyBuilderPanel /></Panel>}
-        {knowledgePacksEnabled() && <Panel title="Product Knowledge"><KnowledgePackPanel /></Panel>}
-        <Panel title="Rep Sign-in (PIN reset)"><RepPinPanel /></Panel>
-        <Panel title="AI Doctor Profiles"><CompanyDoctorsPanel reps={stats.reps.map(r => ({ id: r.id, name: r.display_name }))} /></Panel>
-        <Panel title="Team Leaderboard"><Leaderboard reps={stats?.reps ?? []} /></Panel>
-        <Panel title="Skill Gap Heatmap"><SkillHeatmap levelAccuracy={stats?.levelAccuracy ?? []} /></Panel>
-        <Panel title="Voice Practice">
+        {keyMessageEnabled() && <Panel titleKey="dash.panel.keyMessage" englishOnly><KeyMessagePanel /></Panel>}
+        {methodologyBuilderEnabled() && <Panel titleKey="dash.panel.methodology" englishOnly><MethodologyBuilderPanel /></Panel>}
+        {knowledgePacksEnabled() && <Panel titleKey="dash.panel.knowledge" englishOnly><KnowledgePackPanel /></Panel>}
+        <Panel titleKey="dash.panel.pin"><RepPinPanel /></Panel>
+        <Panel titleKey="dash.panel.doctors" englishOnly><CompanyDoctorsPanel reps={stats.reps.map(r => ({ id: r.id, name: r.display_name }))} /></Panel>
+        <Panel titleKey="dash.panel.leaderboard"><Leaderboard reps={stats?.reps ?? []} /></Panel>
+        <Panel titleKey="dash.panel.heatmap"><SkillHeatmap levelAccuracy={stats?.levelAccuracy ?? []} /></Panel>
+        <Panel titleKey="dash.panel.voice">
           <VoicePracticePanel stats={voiceStats} reps={stats.reps.map(r => ({ id: r.id, name: r.display_name }))} />
         </Panel>
-        <Panel title="Behavioral Improvement"><ImprovementBoardPanel /></Panel>
-        <Panel title="Behavioral Trends">
+        <Panel titleKey="dash.panel.improvement" englishOnly><ImprovementBoardPanel /></Panel>
+        <Panel titleKey="dash.panel.trends">
           <BehavioralTrendsPanel reps={stats.reps.map(r => ({ id: r.id, name: r.display_name }))} trendsByRep={behavioralTrends} />
         </Panel>
-        {certificationEnabled() && <Panel title="Certification & Audit Trail"><CertificationPanel /></Panel>}
-        <Panel title="Activity This Week"><ActivityBar activity={stats?.activity ?? []} /></Panel>
+        {certificationEnabled() && <Panel titleKey="dash.panel.cert" englishOnly><CertificationPanel /></Panel>}
+        <Panel titleKey="dash.panel.activity"><ActivityBar activity={stats?.activity ?? []} /></Panel>
         {stats?.inviteCode && (
-          <Panel title="Invite Link">
+          <Panel titleKey="dash.panel.invite">
             <div style={{ background: 'rgba(0,0,0,.3)', border: '1px solid var(--line)', borderRadius: 10, padding: '12px 14px', fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--cyan)', wordBreak: 'break-all' }}>
               {siteUrl}/invite/{stats.inviteCode}
             </div>
-            <div style={{ color: 'var(--ink-dim)', fontSize: 12, marginTop: 8 }}>Share this link with reps to join your team.</div>
+            <InviteHint />
           </Panel>
         )}
       </div>

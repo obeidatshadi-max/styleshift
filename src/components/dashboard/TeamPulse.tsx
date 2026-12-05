@@ -1,6 +1,8 @@
 'use client'
 import { useState } from 'react'
 import type { TeamPulse } from '@/lib/team-pulse'
+import { useLang } from '@/lib/i18n'
+import { useDashT } from '@/lib/i18n-dashboard'
 
 // ---------------------------------------------------------------------------
 // WhatsApp message templates. {placeholders} are filled from live team data.
@@ -42,7 +44,12 @@ interface Props {
 }
 
 export default function TeamPulsePanel({ pulse, siteUrl }: Props) {
-  const [lang, setLang] = useState<'en' | 'ar'>('en')
+  const t = useDashT()
+  const { lang: appLang } = useLang()
+  // WhatsApp message language follows the app language until the manager picks one.
+  const [msgLang, setMsgLang] = useState<'en' | 'ar' | null>(null)
+  const lang = msgLang ?? appLang
+  const spacing = appLang === 'ar' ? 'normal' : '.2em'
   const [copied, setCopied] = useState<'nudge' | 'digest' | null>(null)
   const m = MSG[lang]
 
@@ -89,11 +96,11 @@ export default function TeamPulsePanel({ pulse, siteUrl }: Props) {
 
       {/* Streaks at risk */}
       <div>
-        <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--ink-dim)', marginBottom: 8 }}>
-          🔥 Streaks at risk today
+        <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: spacing, textTransform: 'uppercase', color: 'var(--ink-dim)', marginBottom: 8 }}>
+          {t('pulse.atRisk')}
         </div>
         {pulse.atRisk.length === 0 ? (
-          <div style={{ color: 'var(--ink-dim)', fontSize: 12 }}>No streaks at risk — everyone with a streak already played today.</div>
+          <div style={{ color: 'var(--ink-dim)', fontSize: 12 }}>{t('pulse.atRiskNone')}</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {pulse.atRisk.map(r => (
@@ -108,18 +115,18 @@ export default function TeamPulsePanel({ pulse, siteUrl }: Props) {
 
       {/* Inactive reps */}
       <div>
-        <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--ink-dim)', marginBottom: 8 }}>
-          💤 Inactive 3+ days
+        <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: spacing, textTransform: 'uppercase', color: 'var(--ink-dim)', marginBottom: 8 }}>
+          {t('pulse.inactive')}
         </div>
         {pulse.inactive.length === 0 ? (
-          <div style={{ color: 'var(--ink-dim)', fontSize: 12 }}>Everyone has been active in the last 3 days.</div>
+          <div style={{ color: 'var(--ink-dim)', fontSize: 12 }}>{t('pulse.inactiveNone')}</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {pulse.inactive.map(r => (
               <div key={r.name} style={listRow}>
                 <span style={{ fontSize: 13 }}>{r.name}</span>
                 <span style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--red)' }}>
-                  {r.days === null ? 'never played' : `${r.days} days`}
+                  {r.days === null ? t('pulse.never') : t('pulse.days', { n: r.days })}
                 </span>
               </div>
             ))}
@@ -130,10 +137,10 @@ export default function TeamPulsePanel({ pulse, siteUrl }: Props) {
       {/* Share to WhatsApp */}
       <div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--ink-dim)' }}>
-            Share to team group
+          <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: spacing, textTransform: 'uppercase', color: 'var(--ink-dim)' }}>
+            {t('pulse.share')}
           </div>
-          <button onClick={() => setLang(l => (l === 'en' ? 'ar' : 'en'))}
+          <button onClick={() => setMsgLang(lang === 'en' ? 'ar' : 'en')} aria-label={t('pulse.msgLang')} title={t('pulse.msgLang')}
             style={{ cursor: 'pointer', background: 'none', border: '1px solid var(--line)', borderRadius: 8, padding: '4px 10px', fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--cyan)' }}>
             {lang === 'en' ? 'عربي' : 'EN'}
           </button>
@@ -141,14 +148,14 @@ export default function TeamPulsePanel({ pulse, siteUrl }: Props) {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button onClick={() => share('nudge', nudgeText)} disabled={pulse.atRisk.length === 0}
             style={{ ...shareBtn(copied === 'nudge'), opacity: pulse.atRisk.length === 0 ? .4 : 1, cursor: pulse.atRisk.length === 0 ? 'not-allowed' : 'pointer' }}>
-            {copied === 'nudge' ? '✓ Copied' : '🔥 Streak nudge'}
+            {copied === 'nudge' ? t('pulse.copied') : t('pulse.nudge')}
           </button>
           <button onClick={() => share('digest', digestText)} style={shareBtn(copied === 'digest')}>
-            {copied === 'digest' ? '✓ Copied' : '📊 Weekly digest'}
+            {copied === 'digest' ? t('pulse.copied') : t('pulse.digest')}
           </button>
         </div>
         <div style={{ color: 'var(--ink-dim)', fontSize: 11, marginTop: 8, lineHeight: 1.5 }}>
-          Opens your share sheet on mobile (pick WhatsApp); copies the text on desktop.
+          {t('pulse.hint')}
         </div>
       </div>
     </div>

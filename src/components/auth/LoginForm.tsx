@@ -142,7 +142,9 @@ export default function LoginForm() {
     }
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) { setError(error.message); setLoading(false); return }
-    const redirect = searchParams.get('redirect') || '/play'
+    // A manager signing in wants their team, not the practice game. If the
+    // account is not a manager after all, the proxy sends /dashboard on to /play.
+    const redirect = searchParams.get('redirect') || '/dashboard'
     router.push(redirect)
     router.refresh()
   }

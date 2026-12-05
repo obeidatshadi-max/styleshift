@@ -32,6 +32,9 @@ export default async function RecognitionPage() {
         </div>
 
         {top ? (
+          // The card is a fixed 460px so the downloaded PNG always looks the same;
+          // on a narrow phone it scrolls inside this box instead of widening the page.
+          <div style={{ overflowX: 'auto' }}>
           <RecognitionCard
             name={top.display_name || 'Top Performer'}
             avatarUrl={top.avatar_url}
@@ -40,6 +43,7 @@ export default async function RecognitionPage() {
             companyName={stats.companyName}
             period={period}
           />
+          </div>
         ) : (
           <div style={{ textAlign: 'center', color: 'var(--ink-dim)', padding: '60px 20px', border: '1px solid var(--line)', borderRadius: 16 }}>
             No one has earned XP yet. Once your reps start playing, the top performer&rsquo;s card will appear here.

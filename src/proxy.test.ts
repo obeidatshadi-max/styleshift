@@ -26,6 +26,18 @@ it('lets the hourly reminder trigger reach its route, which checks its own secre
   expect(res.headers.get('x-middleware-next')).toBe('1')
   expect(mocks.createServerClient).not.toHaveBeenCalled()
 })
+it('lets the live voice agent report its call, which the route checks by its own bot token', async () => {
+  mocks.createServerClient.mockClear()
+  const res = await proxy(new NextRequest('https://style-shift.netlify.app/api/voice-partner/live-transcript', { method: 'POST', headers: { authorization: 'Bearer t' } }))
+  expect(res.headers.get('location')).toBeNull()
+  expect(res.headers.get('x-middleware-next')).toBe('1')
+  expect(mocks.createServerClient).not.toHaveBeenCalled()
+})
+it('still sends other voice partner calls without a session to login', async () => {
+  mocks.createServerClient.mockReturnValueOnce({ auth: { getUser: async () => ({ data: { user: null } }), getClaims: async () => ({ data: null }) } })
+  const res = await proxy(new NextRequest('https://style-shift.netlify.app/api/voice-partner/live-judge', { method: 'POST' }))
+  expect(res.headers.get('location')).toContain('/login')
+})
 it('serves the classroom arena page and its self-authenticating API without a session', () => {
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/arena.html' })).toBe(false)
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/api/arena' })).toBe(false)

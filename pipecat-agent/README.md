@@ -32,6 +32,17 @@ GPT-Live uses Pipecat's dedicated `OpenAILiveLLMService`, with external turn
 strategies and interruption broadcasts disabled because the model handles
 full-duplex speech itself. Gemini retains its service-managed turn behavior.
 
+## Call report
+
+When a call ends (the rep hangs up, the ten-minute limit, or the pipeline
+stops), `call_report.py` posts the call's transcript, taken from the LLM
+context, to `/api/voice-partner/live-transcript`. It signs the post with the
+token that `/api/pipecat/session` put in the session body (`body.report`).
+The app stores a live call's result and awards win XP only from this report.
+The browser's own copy of the transcript is scored as feedback only and is
+never saved. Without `VOICE_PARTNER_BOT_TOKEN_SECRET` on the app, no report
+target is sent and no live result is stored.
+
 ## Validation and deployment
 
 Run `uv sync --locked`, then `uv run python -m unittest discover -s tests`.

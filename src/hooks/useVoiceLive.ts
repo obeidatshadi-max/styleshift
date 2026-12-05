@@ -14,6 +14,8 @@ export function useVoiceLive(doctorId: string, lang: 'en' | 'ar') {
   const [transcript, setTranscript] = useState<LiveTranscriptTurn[]>([])
   const [activity, setActivity] = useState<VoiceLiveActivity>('listening')
   const [muted, setMuted] = useState(false)
+  // Minted by /api/pipecat/session: the agent reports the call's transcript under this id.
+  const [sessionId, setSessionId] = useState<string | null>(null)
   const transcriptRef = useRef<LiveTranscriptTurn[]>([])
   const clientRef = useRef<InstanceType<typeof PipecatClient> | null>(null)
   const generation = useRef(0)
@@ -33,7 +35,7 @@ export function useVoiceLive(doctorId: string, lang: 'en' | 'ar') {
     release()
     const id = generation.current
     const current = () => generation.current === id
-    setState('connecting'); setErrorKind(null); setTranscript([]); setMuted(false); setActivity('listening')
+    setState('connecting'); setErrorKind(null); setTranscript([]); setMuted(false); setActivity('listening'); setSessionId(null)
     transcriptRef.current = []
     const controller = new AbortController()
     requestRef.current = controller
@@ -50,9 +52,10 @@ export function useVoiceLive(doctorId: string, lang: 'en' | 'ar') {
       if (!current()) return
       if (res.status === 503) { setState('notconfigured'); return }
       if (!res.ok) { fail('network'); return }
-      const room = await res.json().catch(() => null) as { dailyRoom?: string; dailyToken?: string } | null
+      const room = await res.json().catch(() => null) as { dailyRoom?: string; dailyToken?: string; sessionId?: string } | null
       if (!current()) return
       if (!room?.dailyRoom || !room?.dailyToken) { fail('network'); return }
+      setSessionId(typeof room.sessionId === 'string' ? room.sessionId : null)
       const client = new PipecatClient({ transport: new DailyTransport() })
       clientRef.current = client
       const append = (role: 'rep' | 'doctor', text: string) => {
@@ -96,5 +99,5 @@ export function useVoiceLive(doctorId: string, lang: 'en' | 'ar') {
     clientRef.current?.enableMic(!next)
     setMuted(next)
   }, [muted])
-  return { state, errorKind, transcript, activity, muted, toggleMute, connect, disconnect }
+  return { state, errorKind, transcript, activity, muted, toggleMute, connect, disconnect, sessionId }
 }

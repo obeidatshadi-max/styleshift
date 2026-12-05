@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { POST } from './route'
+import { verifyBotToken } from '@/lib/voice-partner-bot-token'
 
 const mocks = vi.hoisted(() => ({ createClient: vi.fn(), checkRateLimit: vi.fn(), vocabulary: vi.fn() }))
 vi.mock('@/lib/ihia/server', () => ({ voiceVocabulary: mocks.vocabulary }))
@@ -102,5 +103,25 @@ describe('shared Pipecat session endpoint', () => {
   it('handles connection failures', async () => {
     fetchMock.mockRejectedValue(new Error('timeout'))
     expect((await POST(request({ doctorId: 'doctor' }))).status).toBe(502)
+  })
+  it('signs a report token for this rep, doctor and call for the agent, and never returns it to the browser', async () => {
+    vi.stubEnv('VOICE_PARTNER_BOT_TOKEN_SECRET', 'secret')
+    fetchMock.mockResolvedValue(Response.json({ dailyRoom: 'room', dailyToken: 'token', body: 'echoed start body' }))
+    const response = await POST(request({ doctorId: 'doctor' }))
+    const payload = JSON.parse(fetchMock.mock.calls[0][1].body)
+    const { report } = payload.body
+    const json = await response.json()
+    expect(json).toEqual({ dailyRoom: 'room', dailyToken: 'token', agentName: 'styleshift-voice-partner', sessionId: report.sessionId })
+    expect(JSON.stringify(json)).not.toContain(report.botToken)
+    expect(report.callbackBaseUrl).toBe('http://localhost')
+    const claims = verifyBotToken(report.botToken, 'secret')
+    expect(claims).toMatchObject({ userId: 'rep', doctorId: 'doctor', sessionId: report.sessionId })
+    // Outlives the agent's ten-minute call limit.
+    expect(claims!.exp - Date.now()).toBeGreaterThan(15 * 60 * 1000)
+  })
+  it('sends no report target when no token secret is configured', async () => {
+    vi.stubEnv('VOICE_PARTNER_BOT_TOKEN_SECRET', '')
+    await POST(request({ doctorId: 'doctor' }))
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).body.report).toBeUndefined()
   })
 })

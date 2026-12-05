@@ -4,7 +4,7 @@ import { KM_MAX_MESSAGE, KM_STYLES, type Versions } from '@/lib/key-message'
 import { useDashT } from '@/lib/i18n-dashboard'
 import type { StyleKey } from '@/types/game'
 
-interface Shared { repName: string | null; style: string; text: string; createdAt: string }
+interface Shared { repName: string | null; style: string; text: string; createdAt: string; spoken?: boolean | null }
 interface Msg { id: string; text: string; mode?: string; versions: Versions | null; dueDate: string | null; total: number; completed: number; shared: Shared[] }
 interface Data { role: string; messages: Msg[]; reps: Array<{ id: string; name: string | null }> }
 
@@ -103,7 +103,7 @@ export default function KeyMessagePanel() {
               {m.shared.length === 0 && <div style={{ color: 'var(--ink-dim)', fontSize: 13 }}>{t('km.noShared')}</div>}
               {m.shared.map((s, i) => (
                 <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}>
-                  <div style={{ ...labelStyle, margin: '0 0 4px' }}>{s.repName ?? t('dash.rep')} · {styleName(s.style)}</div>
+                  <div style={{ ...labelStyle, margin: '0 0 4px' }}>{s.repName ?? t('dash.rep')} · {styleName(s.style)}{s.spoken != null && <> · {t(s.spoken ? 'km.sharedSpoken' : 'km.sharedWritten')}</>}</div>
                   <div dir="auto" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{s.text}</div>
                 </div>
               ))}

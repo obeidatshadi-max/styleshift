@@ -5,6 +5,10 @@ import {
   type Feedback, type KeyMessageInput, type KmMode, type KmStyle, type PracticeInput, type Versions,
 } from './key-message'
 
+/** PostgREST / Postgres error for a column that does not exist yet (migration not applied). */
+const missingColumn = (e: { code?: string; message?: string }) =>
+  e.code === '42703' || e.code === 'PGRST204' || /column .*spoken/i.test(e.message ?? '')
+
 /**
  * Database work for key-message practice. The client is the service-role client, so every function
  * checks role, company and ownership itself before it reads or writes. Results are plain
@@ -45,11 +49,18 @@ export async function listForUser(db: SupabaseClient, userId: string): Promise<R
     const done = new Map<string, Set<string>>()
     for (const p of (progress as Array<{ key_message_id: string; rep_id: string }> | null) ?? []) done.set(p.key_message_id, (done.get(p.key_message_id) ?? new Set()).add(p.rep_id))
     // Practice text reaches the manager only when the rep ticked share on that attempt.
-    const { data: shared } = ids.length ? await db.from('key_message_attempts').select('key_message_id, rep_id, style, attempt_text, feedback, created_at').eq('shared_with_manager', true).in('key_message_id', ids).order('created_at', { ascending: false }) : { data: [] }
+    const sharedQuery = (cols: string) => db.from('key_message_attempts').select(cols).eq('shared_with_manager', true).in('key_message_id', ids).order('created_at', { ascending: false })
+    const baseCols = 'key_message_id, rep_id, style, attempt_text, feedback, created_at'
+    let shared: unknown[] | null = []
+    if (ids.length) {
+      const withSpoken = await sharedQuery(`${baseCols}, spoken`)
+      // Until migration 20261205120000 runs, the spoken column is missing: read without it.
+      shared = withSpoken.error && missingColumn(withSpoken.error) ? (await sharedQuery(baseCols)).data : withSpoken.data
+    }
     const sharedBy = new Map<string, unknown[]>()
-    for (const a of (shared as Array<{ key_message_id: string; rep_id: string; style: string; attempt_text: string; feedback: unknown; created_at: string }> | null) ?? []) {
+    for (const a of (shared as Array<{ key_message_id: string; rep_id: string; style: string; attempt_text: string; feedback: unknown; created_at: string; spoken?: boolean | null }> | null) ?? []) {
       const name = repList.find(r => r.id === a.rep_id)?.display_name ?? null
-      sharedBy.set(a.key_message_id, [...(sharedBy.get(a.key_message_id) ?? []), { repName: name, style: a.style, text: a.attempt_text, feedback: a.feedback, createdAt: a.created_at }])
+      sharedBy.set(a.key_message_id, [...(sharedBy.get(a.key_message_id) ?? []), { repName: name, style: a.style, text: a.attempt_text, feedback: a.feedback, createdAt: a.created_at, spoken: a.spoken ?? null }])
     }
     return {
       status: 200,
@@ -139,9 +150,13 @@ export async function practiceKeyMessage(db: SupabaseClient, complete: CompleteF
   const feedback: Feedback | null = raw ? parseFeedback(raw) : null
   if (!feedback) return fail(502, 'coach_unavailable')
 
-  const { data: attempt, error } = await db.from('key_message_attempts').insert({
+  const row = {
     key_message_id: message.id, rep_id: userId, style: input.style, attempt_text: input.text, feedback, shared_with_manager: input.share && message.created_by_role === 'manager',
-  }).select('id').single()
+  }
+  const insert = (r: Record<string, unknown>) => db.from('key_message_attempts').insert(r).select('id').single()
+  let { data: attempt, error } = await insert({ ...row, spoken: input.spoken })
+  // Until migration 20261205120000 runs, the spoken column is missing: save the attempt without it.
+  if (error && missingColumn(error)) ({ data: attempt, error } = await insert(row))
   if (error || !attempt) return fail(503, 'storage_unavailable')
   // Finishing is one attempt, in any style. Manager sees this row only, never the text unless shared.
   await db.from('key_message_progress').upsert({ key_message_id: message.id, rep_id: userId }, { onConflict: 'key_message_id,rep_id', ignoreDuplicates: true })

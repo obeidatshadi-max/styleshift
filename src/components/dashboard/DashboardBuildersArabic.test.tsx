@@ -46,7 +46,7 @@ const API: Record<string, unknown> = {
     opts: [{ t: 'خيار', r: 'win', why: 'سبب' }, { t: 'خيار٢', r: 'escalate', why: 'سبب' }], category: 'price', status: 'draft',
     approved_by: null, approved_at: null, created_at: now }],
   '/api/key-messages': { role: 'manager', reps, messages: [{ id: 'k1', text: 'رسالة أساسية', mode: 'written', versions: null,
-    dueDate: '2030-01-01', total: 2, completed: 1, shared: [{ repName: 'Ali', style: 'driver', text: 'نص', createdAt: now }] }] },
+    dueDate: '2030-01-01', total: 2, completed: 1, shared: [{ repName: 'Ali', style: 'driver', text: 'نص', createdAt: now, spoken: true }] }] },
   '/api/company-doctors': { profiles: [{ id: 'd1', name: 'Dr Kareem', source_notes: 'ملاحظات', assignedReps: [{ id: 'r1', name: 'Ali' }] }] },
   '/api/knowledge-packs': [{ id: 'p1', companyId: 'c', status: 'draft', createdAt: now, name: 'حزمة', productName: 'منتج', version: 1,
     items: [{ id: 'i1', kind: 'efficacy', text: { ar: 'نص' }, sources: [source], status: 'approved', arabicReviewed: true, topics: ['كلى'] }] }],
@@ -146,6 +146,27 @@ describe('setup builders in Arabic', () => {
     expect(container.textContent).toContain('+ New methodology')
     expect(container.textContent).toContain('Issued certificates')
     expect(container.textContent).not.toContain('الشهادات الممنوحة')
+  })
+})
+
+describe('manager setup details in Arabic', () => {
+  it('a shared key message attempt says it was spoken', async () => {
+    const { container } = await renderArabic(<KeyMessagePanel />)
+    fireEvent.click(await screen.findByText('اعرض التفاصيل'))
+    await shows(container, '🎤 منطوقة (نص مفرّغ)')
+  })
+
+  it('a rejected knowledge pack save shows the server errors in Arabic', async () => {
+    const base = (globalThis.fetch as unknown) as (url: string) => Promise<unknown>
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { method?: string }) => init?.method === 'POST'
+      ? { ok: false, status: 400, json: async () => ({ errors: ['productName: is required', 'items[0].sources[0].title: is required'] }) }
+      : base(url)))
+    const { container } = await renderArabic(<KnowledgePackPanel />)
+    fireEvent.click(await screen.findByText('+ حزمة معرفة جديدة'))
+    fireEvent.click(screen.getByText('احفظ المسودة'))
+    await shows(container, 'اسم المنتج: مطلوب')
+    await shows(container, 'البنود 1 › المصادر 1 › العنوان: مطلوب')
+    expect(container.textContent).not.toContain('is required')
   })
 })
 

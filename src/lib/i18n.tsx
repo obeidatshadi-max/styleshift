@@ -1544,7 +1544,7 @@ const EN: Dict = {
   'pattern.weak': 'Your lowest area across your last {of} practice simulations is {label} (average {avg} out of 100).',
   'nudge.later': 'Later',
   'push.title': 'Daily reminder',
-  'push.body': 'A short reminder to debrief your visits, sent at most once a day. No names or notes appear on your lock screen.',
+  'push.body': "One short reminder a day at most: to practice today's challenge, or to debrief a visit. No names or notes appear on your lock screen.",
   'push.enable': 'Turn on',
   'push.disable': 'Turn off',
   'push.on': 'Reminders are on for this device.',

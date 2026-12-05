@@ -1,5 +1,19 @@
 import type { Nudge } from '@/lib/coach-nudges'
 
+/** A coach reminder, or the plain daily practice reminder sent when there is no coach reminder. */
+export type PushNudge = Nudge | { kind: 'daily_practice'; key: string }
+
+/**
+ * Daily practice reminder for a rep with nothing to debrief. Skipped when the rep already opened
+ * the app today: last_visit is stamped with the UTC date on the first visit of the day (see
+ * /api/game/visit), so "today" here is the UTC date too. For Iraq (UTC+3) the whole sending window
+ * (9:00 to 18:00 local) falls on one UTC date.
+ */
+export function practiceNudge(lastVisit: string | null, nowMs: number): PushNudge | null {
+  const today = new Date(nowMs).toISOString().slice(0, 10)
+  return lastVisit === today ? null : { kind: 'daily_practice', key: `practice:${today}` }
+}
+
 /** Reminders go out once a day, any time from this local hour until the cutoff (a missed hourly run catches up). */
 export const SEND_FROM_HOUR = 9
 export const SEND_UNTIL_HOUR = 18
@@ -64,15 +78,17 @@ const COPY = {
     open_promise: { title: 'A promise is waiting', body: 'You told a doctor you would follow up on something. Do it, then mark it as done.' },
     open_action: { title: 'Your next step is waiting', body: 'Your coach set a next step after your last debrief. Did you try it?' },
     quiet: { title: 'Keep the habit going', body: 'One minute is enough: what happened on your last visit?' },
+    daily_practice: { title: "Today's challenge is ready", body: 'Three quick scenarios are waiting. A little practice every day builds the habit.' },
   },
   ar: {
     planned_visit: { title: 'كيف كانت زيارتك؟', body: 'حدّدت هدفاً لزيارة. مراجعة من دقيقة واحدة تحفظ ما تعلمته.' },
     open_promise: { title: 'وعد بانتظارك', body: 'وعدت طبيباً بمتابعة أمر ما. أوفِ به ثم علّمه كمنجز.' },
     open_action: { title: 'خطوتك التالية بانتظارك', body: 'حدّد مدربك خطوة تالية بعد آخر مراجعة. هل جرّبتها؟' },
     quiet: { title: 'حافظ على العادة', body: 'دقيقة واحدة تكفي: ماذا حدث في آخر زيارة؟' },
+    daily_practice: { title: 'تحدي اليوم جاهز', body: 'ثلاثة سيناريوهات سريعة بانتظارك. التدرّب القليل كل يوم يبني العادة.' },
   },
 } as const
 
-export function renderPush(nudge: Nudge, lang: 'en' | 'ar'): PushMessage {
+export function renderPush(nudge: PushNudge, lang: 'en' | 'ar'): PushMessage {
   return { ...COPY[lang][nudge.kind], url: '/play' }
 }

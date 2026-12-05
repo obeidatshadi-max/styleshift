@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAllowedPushEndpoint, isDue, localClock, parseSubscribeBody, renderPush } from './push-core'
+import { isAllowedPushEndpoint, isDue, localClock, parseSubscribeBody, practiceNudge, renderPush } from './push-core'
 
 const fcm = 'https://fcm.googleapis.com/fcm/send/abc'
 const body = { endpoint: fcm, keys: { p256dh: 'p', auth: 'a' }, tz: 'Asia/Baghdad', lang: 'ar' }
@@ -56,5 +56,21 @@ describe('renderPush', () => {
       { kind: 'quiet', key: 'k', days: 4 },
     ] as const
     for (const nudge of nudges) expect(renderPush(nudge, 'ar').title).toMatch(/[؀-ۿ]/)
+  })
+})
+
+describe('practiceNudge', () => {
+  const at = Date.parse('2026-10-11T08:00:00Z')
+  it('skips a rep who already opened the app today', () => {
+    expect(practiceNudge('2026-10-11', at)).toBeNull()
+  })
+  it('reminds a rep who has not opened the app today, once per day', () => {
+    expect(practiceNudge('2026-10-10', at)).toEqual({ kind: 'daily_practice', key: 'practice:2026-10-11' })
+    expect(practiceNudge(null, at)).toEqual({ kind: 'daily_practice', key: 'practice:2026-10-11' })
+  })
+  it('reads the same in both languages and leads to the home screen', () => {
+    const n = practiceNudge(null, at)!
+    expect(renderPush(n, 'en')).toEqual({ title: "Today's challenge is ready", body: 'Three quick scenarios are waiting. A little practice every day builds the habit.', url: '/play' })
+    expect(renderPush(n, 'ar').title).toBe('تحدي اليوم جاهز')
   })
 })

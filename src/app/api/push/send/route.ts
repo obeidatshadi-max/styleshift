@@ -3,10 +3,11 @@ import { timingSafeEqual } from 'node:crypto'
 import webpush from 'web-push'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { buildNudge, type NudgeDebrief, type NudgeDoctor, type NudgePromise } from '@/lib/coach-nudges'
-import { isDue, localClock, renderPush } from '@/lib/push-core'
+import { isDue, localClock, practiceNudge, renderPush, type PushNudge } from '@/lib/push-core'
 
-// Called hourly by netlify/functions/push-cron.mjs. Sends each opted-in rep at most one debrief
-// reminder a day, and never the same nudge twice.
+// Called hourly by netlify/functions/push-cron.mjs. Sends each opted-in rep at most one reminder a
+// day: a debrief reminder when there is one, otherwise a daily practice reminder if the rep has not
+// opened the app today. Never the same nudge twice.
 const MAX_SUBSCRIPTIONS = 500
 
 const sameSecret = (given: string, expected: string) => {
@@ -32,10 +33,14 @@ export async function POST(req: Request) {
   if (error || !subs) return NextResponse.json({ error: 'subscriptions_unavailable' }, { status: 500 })
 
   const result = { checked: subs.length, due: 0, sent: 0, removed: 0, failed: 0 }
-  const nudges = new Map<string, ReturnType<typeof buildNudge>>()
-  for (const sub of (subs as SubRow[]).filter(s => isDue(s, now))) {
+  const coachNudges = new Map<string, ReturnType<typeof buildNudge>>()
+  const due = (subs as SubRow[]).filter(s => isDue(s, now))
+  const repIds = [...new Set(due.map(s => s.rep_id))]
+  const { data: visits } = repIds.length ? await db.from('profiles').select('id,last_visit').in('id', repIds) : { data: [] }
+  const lastVisit = new Map(((visits ?? []) as { id: string; last_visit: string | null }[]).map(p => [p.id, p.last_visit]))
+  for (const sub of due) {
     result.due++
-    if (!nudges.has(sub.rep_id)) {
+    if (!coachNudges.has(sub.rep_id)) {
       const [{ data: doctors }, { data: debriefs }, { data: owed }] = await Promise.all([
         db.from('doctors').select('id,name,plan_objective').eq('rep_id', sub.rep_id),
         db.from('coach_debriefs').select('doctor_id:input->>doctorId,created_at,nextAction:result->report->>nextAction').eq('rep_id', sub.rep_id).order('created_at', { ascending: false }).limit(30),
@@ -43,9 +48,11 @@ export async function POST(req: Request) {
       ])
       const promises: NudgePromise[] = ((owed ?? []) as { id: string; doctor_id: string; promise_made: string; created_at: string }[])
         .map(r => ({ id: r.id, doctor_id: r.doctor_id, text: r.promise_made, created_at: r.created_at }))
-      nudges.set(sub.rep_id, buildNudge((doctors ?? []) as NudgeDoctor[], (debriefs ?? []) as NudgeDebrief[], now, {}, promises))
+      coachNudges.set(sub.rep_id, buildNudge((doctors ?? []) as NudgeDoctor[], (debriefs ?? []) as NudgeDebrief[], now, {}, promises))
     }
-    const nudge = nudges.get(sub.rep_id)
+    // Per device: a coach reminder this device has not had yet, otherwise today's practice reminder.
+    const coach = coachNudges.get(sub.rep_id)
+    const nudge: PushNudge | null = coach && coach.key !== sub.last_nudge_key ? coach : practiceNudge(lastVisit.get(sub.rep_id) ?? null, now)
     if (!nudge || nudge.key === sub.last_nudge_key) continue
     try {
       await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(renderPush(nudge, sub.lang)), { TTL: 6 * 3600 })

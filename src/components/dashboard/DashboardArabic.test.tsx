@@ -63,7 +63,7 @@ function Dashboard() {
       </Panel>
       <Panel titleKey="dash.panel.pulse">
         <TeamPulsePanel siteUrl="https://style-shift.netlify.app" pulse={{
-          atRisk: [{ name: 'Ali', streak: 4 }] as never, inactive: [{ name: 'Omar', days: 5 }, { name: 'Hassan', days: null }],
+          atRisk: [{ name: 'Ali', streak: 4 }] as never, inactive: [{ name: 'Omar', days: 5 }, { name: 'Hassan', days: null }, { name: null, days: 2 }],
           weekly: { sessions: 5, topRep: 'Ali', weakestLevel: 'Crisis Mode', weakestAvg: 55, assignmentDone: 1, assignmentTotal: 3 },
         }} />
       </Panel>

@@ -27,12 +27,14 @@ export default function ChampionBanner({ companyName, period }: Props) {
 
   const weekly = data?.weekly ?? null
   const daily = data?.daily ?? null
+  // A rep who has not set a name gets the translated word for "rep".
+  const weeklyName = weekly?.name || t('rank.unnamed')
   const initial = (weekly?.name?.trim()?.[0] || '★').toUpperCase()
 
   // Share the rendered card PNG via Web Share API; fall back to a wa.me text link.
   async function share() {
     const node = document.getElementById('recognition-card')
-    const caption = `${weekly?.name} — ${t('champion.weekly')} · ${companyName}`
+    const caption = `${weeklyName} — ${t('champion.weekly')} · ${companyName}`
     try {
       if (node) {
         const { toPng } = await import('html-to-image')
@@ -66,13 +68,13 @@ export default function ChampionBanner({ companyName, period }: Props) {
         <span style={{ width: 48, height: 48, borderRadius: '50%', overflow: 'hidden', border: `2px solid ${gold}`, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--surface-subtle)', flex: '0 0 auto' }}>
           {weekly.avatarUrl
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={weekly.avatarUrl} alt={weekly.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            ? <img src={weekly.avatarUrl} alt={weeklyName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             : <span style={{ color: gold, fontWeight: 800, fontSize: 22 }}>{initial}</span>}
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 14, letterSpacing: 'normal', textTransform: 'none', color: gold, fontWeight: 700 }}>🏆 {t('champion.weekly')}</span>
-          <span style={{ display: 'block', fontSize: 17, fontWeight: 800 }}>{weekly.name}</span>
-          {daily && <span style={{ display: 'block', fontSize: 14, color: 'var(--ink-dim)', marginTop: 2 }}>{t('champion.today', { name: daily.name })}</span>}
+          <span style={{ display: 'block', fontSize: 17, fontWeight: 800 }}>{weeklyName}</span>
+          {daily && <span style={{ display: 'block', fontSize: 14, color: 'var(--ink-dim)', marginTop: 2 }}>{t('champion.today', { name: daily.name || t('rank.unnamed') })}</span>}
         </span>
         <span style={{ fontSize: 18, fontWeight: 800, color: gold }}>{weekly.periodXp.toLocaleString()}</span>
       </button>
@@ -82,7 +84,7 @@ export default function ChampionBanner({ companyName, period }: Props) {
           style={{ position: 'fixed', inset: 0, background: 'rgba(2,6,18,.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 20 }}>
           <div onClick={e => e.stopPropagation()}>
             <RecognitionCard
-              name={weekly.name}
+              name={weeklyName}
               avatarUrl={weekly.avatarUrl}
               xp={weekly.periodXp}
               rankTitle={t('champion.weekly')}

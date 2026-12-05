@@ -52,10 +52,12 @@ export default function TeamPulsePanel({ pulse, siteUrl }: Props) {
   const spacing = appLang === 'ar' ? 'normal' : '.2em'
   const [copied, setCopied] = useState<'nudge' | 'digest' | null>(null)
   const m = MSG[lang]
+  // A rep who has not set a name: the message uses its own language, the screen uses the app's.
+  const msgName = (n: string | null) => n || (lang === 'ar' ? 'مندوب' : 'Rep')
 
   const nudgeText = [
     m.nudgeHeader,
-    ...pulse.atRisk.map(r => fill(m.nudgeLine, { name: r.name, n: r.streak })),
+    ...pulse.atRisk.map(r => fill(m.nudgeLine, { name: msgName(r.name), n: r.streak })),
     fill(m.nudgeFooter, { url: siteUrl }),
   ].join('\n')
 
@@ -103,9 +105,9 @@ export default function TeamPulsePanel({ pulse, siteUrl }: Props) {
           <div style={{ color: 'var(--ink-dim)', fontSize: 12 }}>{t('pulse.atRiskNone')}</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {pulse.atRisk.map(r => (
-              <div key={r.name} style={listRow}>
-                <span style={{ fontSize: 13 }}>{r.name}</span>
+            {pulse.atRisk.map((r, i) => (
+              <div key={`${r.name}-${i}`} style={listRow}>
+                <span style={{ fontSize: 13 }}>{r.name || t('dash.rep')}</span>
                 <span style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--amber)' }}>🔥 {r.streak}</span>
               </div>
             ))}
@@ -122,9 +124,9 @@ export default function TeamPulsePanel({ pulse, siteUrl }: Props) {
           <div style={{ color: 'var(--ink-dim)', fontSize: 12 }}>{t('pulse.inactiveNone')}</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {pulse.inactive.map(r => (
-              <div key={r.name} style={listRow}>
-                <span style={{ fontSize: 13 }}>{r.name}</span>
+            {pulse.inactive.map((r, i) => (
+              <div key={`${r.name}-${i}`} style={listRow}>
+                <span style={{ fontSize: 13 }}>{r.name || t('dash.rep')}</span>
                 <span style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--red)' }}>
                   {r.days === null ? t('pulse.never') : t('pulse.days', { n: r.days })}
                 </span>

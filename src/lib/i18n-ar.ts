@@ -369,6 +369,7 @@ const AR: Dict = {
   'rank.subtitle': 'كيف يتفوّق فريقك بحسب مجموع نقاط الخبرة.',
   'rank.yourPosition': 'أنت رقم {n} من {total} في فريقك.',
   'rank.you': 'أنت',
+  'rank.unnamed': 'مندوب',
   // profile photo
   'avatar.title': 'صورتك',
   'avatar.hint': 'أضف صورة — ستظهر على بطاقة التكريم إذا تصدّرت فريقك.',

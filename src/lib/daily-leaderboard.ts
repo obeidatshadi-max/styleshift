@@ -4,7 +4,7 @@ import { computeStreak, dailyPicks, isDayComplete, todayKey } from '@/lib/daily'
 
 export interface DailyStanding {
   id: string
-  name: string
+  name: string | null // null = rep has not set a name; the screen shows a translated fallback
   streak: number
   total: number
   doneToday: boolean
@@ -85,7 +85,7 @@ export async function getDailyLeaderboard(userId: string, timer?: ServerTimer): 
       const done = completedDays(id)
       return {
         id,
-        name: names.get(id) ?? 'Rep',
+        name: names.get(id) ?? null,
         streak: computeStreak(done),
         total: done.size,
         doneToday: done.has(today),

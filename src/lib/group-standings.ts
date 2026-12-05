@@ -8,7 +8,7 @@ export const MAX_GROUP_MEMBERS = 20
 
 export interface GroupInfo {
   id: string
-  name: string
+  name: string | null // null = rep has not set a name; the screen shows a translated fallback
   inviteCode: string
   isOwner: boolean
 }
@@ -19,7 +19,7 @@ interface GroupMemberRow { id: string; display_name: string | null; xp: number |
 export function rankGroupMembers(rows: GroupMemberRow[], userId: string): Standings {
   const standings: Standing[] = [...rows]
     .sort((a, b) => (b.xp ?? 0) - (a.xp ?? 0))
-    .map(r => ({ id: r.id, name: r.display_name ?? 'Rep', xp: r.xp ?? 0, isSelf: r.id === userId }))
+    .map(r => ({ id: r.id, name: r.display_name ?? null, xp: r.xp ?? 0, isSelf: r.id === userId }))
 
   const idx = standings.findIndex(s => s.isSelf)
   return {

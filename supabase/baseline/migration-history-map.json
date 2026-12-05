@@ -279,8 +279,8 @@
       "note": "lets workshop_objections.style be 'unverified' (rep not sure of the style); waiting for the owner to run it in the SQL editor. Until then adding an Unverified objection fails with a save error."
     },
     "20261205120000_key_message_attempt_spoken.sql": {
-      "status": "not-applied",
-      "note": "adds key_message_attempts.spoken (null = not recorded); waiting for the owner to run it in the SQL editor. Until then practice saves and the manager list read without it, so nothing breaks; the spoken/written label just does not show."
+      "status": "unrecorded",
+      "note": "applied by the owner in the SQL editor on 2026-12-05; key_message_attempts.spoken confirmed by a REST select (200, while an unknown column gives 400). Snapshot not re-captured yet, so the table still shows as drift."
     }
   },
   "prodOnly": {

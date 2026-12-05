@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useAudioRecorder } from '@/hooks/useAudioRecorder'
 import type { DoctorInput, StyleKey } from '@/types/game'
 import { useDashT } from '@/lib/i18n-dashboard'
+import { useLang } from '@/lib/i18n'
 
 interface Rep { id: string; name: string | null }
 interface SharedDoctor { id: string; name: string; source_notes: string; assignedReps: { id: string; name: string }[] }
@@ -32,8 +33,9 @@ export default function CompanyDoctorsPanel({ reps }: { reps: Rep[] }) {
   const [recording, setRecording] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const recorder = useAudioRecorder(null, 'en')
   const t = useDashT()
+  const { lang } = useLang()
+  const recorder = useAudioRecorder(null, lang)
 
   async function load() {
     setLoading(true)
@@ -54,7 +56,8 @@ export default function CompanyDoctorsPanel({ reps }: { reps: Rep[] }) {
     const take = recorder.take()
     if (!take) return
     setBusy(true); setError('')
-    const form = new FormData(); form.append('audio', take.blob)
+    // Pin the app language: auto-detect mistakes short Arabic notes for English.
+    const form = new FormData(); form.append('audio', take.blob); form.append('lang', lang)
     const res = await fetch('/api/transcribe', { method: 'POST', body: form }).catch(() => null)
     setBusy(false)
     if (!res?.ok) { setError(t('doc.noTranscribe')); return }

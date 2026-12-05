@@ -11,12 +11,20 @@ interface Props {
   period: string // e.g. "June 2026"
   onShare?: () => void
   shareLabel?: string
+  /** Card text for another language; English when omitted (the rep game uses it as is). */
+  labels?: Partial<typeof EN_LABELS>
+}
+
+const EN_LABELS = {
+  champion: 'StyleShift Champion', first: '🏆 #1 This Cycle', totalXp: 'Total XP', rank: 'Rank',
+  tagline: 'StyleShift · Social Style Mastery', preparing: 'Preparing…', download: '⬇ Download card (PNG)',
 }
 
 // A polished, shareable "top performer" card. Rendered to a fixed-size node so it
 // exports cleanly as a PNG (for WhatsApp/email/print). Falls back to a gold
 // monogram when the rep hasn't uploaded a photo.
-export default function RecognitionCard({ name, avatarUrl, xp, rankTitle, companyName, period, onShare, shareLabel }: Props) {
+export default function RecognitionCard({ name, avatarUrl, xp, rankTitle, companyName, period, onShare, shareLabel, labels }: Props) {
+  const L = { ...EN_LABELS, ...labels }
   const cardRef = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
   const initial = (name?.trim()?.[0] || '★').toUpperCase()
@@ -50,7 +58,7 @@ export default function RecognitionCard({ name, avatarUrl, xp, rankTitle, compan
         boxShadow: '0 20px 60px rgba(0,0,0,.5)',
       }}>
         <div style={{ fontSize: 12, letterSpacing: '.32em', textTransform: 'uppercase', color: gold, fontWeight: 700 }}>{companyName}</div>
-        <div style={{ fontSize: 11, letterSpacing: '.3em', textTransform: 'uppercase', color: '#8ea0c4', marginTop: 6 }}>StyleShift Champion</div>
+        <div style={{ fontSize: 11, letterSpacing: '.3em', textTransform: 'uppercase', color: '#8ea0c4', marginTop: 6 }}>{L.champion}</div>
 
         <div style={{ margin: '26px auto 18px', width: 150, height: 150, borderRadius: '50%', overflow: 'hidden', border: `3px solid ${gold}`, boxShadow: `0 0 28px ${gold}66`, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0a1430' }}>
           {avatarUrl
@@ -61,30 +69,30 @@ export default function RecognitionCard({ name, avatarUrl, xp, rankTitle, compan
 
         <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: '.01em', lineHeight: 1.1 }}>{name}</div>
         <div style={{ display: 'inline-block', marginTop: 12, padding: '7px 18px', borderRadius: 30, background: `${gold}1a`, border: `1px solid ${gold}`, color: gold, fontSize: 14, fontWeight: 700, letterSpacing: '.05em' }}>
-          🏆 #1 This Cycle
+          {L.first}
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'center', gap: 28, marginTop: 24 }}>
           <div>
             <div style={{ fontSize: 24, fontWeight: 800, color: '#fff' }}>{xp.toLocaleString()}</div>
-            <div style={{ fontSize: 10, letterSpacing: '.16em', textTransform: 'uppercase', color: '#8ea0c4', marginTop: 2 }}>Total XP</div>
+            <div style={{ fontSize: 10, letterSpacing: '.16em', textTransform: 'uppercase', color: '#8ea0c4', marginTop: 2 }}>{L.totalXp}</div>
           </div>
           <div style={{ width: 1, background: '#2a3a60' }} />
           <div>
             <div style={{ fontSize: 16, fontWeight: 700, color: '#fff', marginTop: 4 }}>{rankTitle}</div>
-            <div style={{ fontSize: 10, letterSpacing: '.16em', textTransform: 'uppercase', color: '#8ea0c4', marginTop: 4 }}>Rank</div>
+            <div style={{ fontSize: 10, letterSpacing: '.16em', textTransform: 'uppercase', color: '#8ea0c4', marginTop: 4 }}>{L.rank}</div>
           </div>
         </div>
 
         <div style={{ marginTop: 26, paddingTop: 16, borderTop: '1px solid #1d2a4d', fontSize: 11, letterSpacing: '.06em', color: '#8ea0c4' }}>
-          {period} · StyleShift · Social Style Mastery
+          {period} · {L.tagline}
         </div>
       </div>
 
       <div className="no-print" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
         <button onClick={download} disabled={busy}
           style={{ cursor: busy ? 'default' : 'pointer', background: gold, color: '#1a1402', border: 'none', borderRadius: 10, padding: '12px 22px', fontSize: 14, fontWeight: 700, letterSpacing: '.04em', opacity: busy ? 0.6 : 1 }}>
-          {busy ? 'Preparing…' : '⬇ Download card (PNG)'}
+          {busy ? L.preparing : L.download}
         </button>
         {onShare && (
           <button onClick={onShare}

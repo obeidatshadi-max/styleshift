@@ -111,7 +111,6 @@ function Dashboard() {
         <BehavioralTrendsPanel reps={reps} trendsByRep={trends} />
       </Panel>
       <Panel titleKey="dash.panel.invite"><InviteHint /></Panel>
-      <Panel titleKey="dash.panel.scenarios" englishOnly><p>English builder body</p></Panel>
     </div>
   )
 }
@@ -120,17 +119,15 @@ beforeEach(() => { vi.stubGlobal('React', React) })
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals() })
 
 describe('manager dashboard in Arabic', () => {
-  it('shows no English words outside the panels marked English-only', async () => {
+  it('shows no English words', async () => {
     localStorage.setItem('styleshift_lang', 'ar')
     const { container } = render(<Dashboard />, { wrapper: LanguageProvider })
     await waitFor(() => expect(document.documentElement.dir).toBe('rtl'))
-    // Drop the one panel that says it is still English, and the toggle that names the other language.
-    container.querySelectorAll('[lang="en"]').forEach(el => el.remove())
+    // Drop the toggle that names the other language.
     container.querySelectorAll('button[aria-label="Switch language"]').forEach(el => el.remove())
     const leftovers = latinWords(container.textContent ?? '')
     expect(leftovers).toEqual([])
     expect(container.textContent).toContain('لوحة المدير')
-    expect(container.textContent).toContain('هذا القسم بالإنجليزية حالياً.')
   })
 
   it('keeps the English dashboard in English', async () => {
@@ -138,6 +135,5 @@ describe('manager dashboard in Arabic', () => {
     expect(container.textContent).toContain('Manager Dashboard')
     expect(container.textContent).toContain('Streaks at risk today')
     expect(container.textContent).not.toContain('لوحة المدير')
-    expect(container.textContent).not.toContain('هذا القسم بالإنجليزية')
   })
 })

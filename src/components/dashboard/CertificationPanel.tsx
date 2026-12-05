@@ -1,8 +1,10 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import {
-  CHECK_LABEL, CRITERIA_KEYS, DEFAULT_CRITERIA, evaluate, parseCriteria, type CheckKey, type Criteria, type Evidence,
+  CERTIFICATION_WINDOW_DAYS, CHECK_LABEL, CRITERIA_KEYS, DEFAULT_CRITERIA, evaluate, parseCriteria, type CheckKey, type Criteria, type Evidence,
 } from '@/lib/certification'
+import { useLang } from '@/lib/i18n'
+import { useDashT, type DashKey } from '@/lib/i18n-dashboard'
 
 // Manager view: set the requirements, see each rep against them, issue or withdraw certificates,
 // and read the audit trail. English only, like the other dashboard panels.
@@ -18,13 +20,18 @@ interface Overview { windowDays: number; reps: RepRow[]; certificates: Certifica
 const box: React.CSSProperties = { border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px' }
 const input: React.CSSProperties = { padding: 8, background: 'var(--panel)', color: 'var(--ink)', border: '1px solid var(--line)', borderRadius: 8, width: '100%' }
 const chip = (ok: boolean): React.CSSProperties => ({ fontFamily: 'var(--mono)', fontSize: 12, padding: '2px 8px', borderRadius: 999, border: `1px solid ${ok ? 'var(--green)' : 'var(--red)'}`, color: ok ? 'var(--green)' : 'var(--red)', whiteSpace: 'nowrap' })
-const day = (s: string) => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-const time = (s: string) => new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const loc = (lang: 'en' | 'ar') => (lang === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB')
 
-export function describeEvent(e: AuditEvent): string {
+export function describeEvent(e: AuditEvent, lang: 'en' | 'ar' = 'en'): string {
   const d = e.details ?? {}
   const program = String(d.program ?? '')
   const rep = String(d.rep_name ?? '')
+  if (lang === 'ar') {
+    if (e.action === 'certification.issued')
+      return `مُنحت شهادة «${program}» إلى ${rep}${d.exception_reason ? ` استثناءً: ${String(d.exception_reason)}` : ''}`
+    if (e.action === 'certification.revoked') return `سُحبت شهادة «${program}» من ${rep}: ${String(d.reason ?? '')}`
+    return e.action
+  }
   if (e.action === 'certification.issued')
     return `Issued “${program}” to ${rep}${d.exception_reason ? ` as an exception: ${String(d.exception_reason)}` : ''}`
   if (e.action === 'certification.revoked') return `Withdrew “${program}” from ${rep}: ${String(d.reason ?? '')}`
@@ -40,6 +47,18 @@ export default function CertificationPanel({ initial }: { initial?: Overview }) 
   const [message, setMessage] = useState('')
   const [exceptionFor, setExceptionFor] = useState<string | null>(null)
   const [reasons, setReasons] = useState<Record<string, string>>({})
+  const t = useDashT()
+  const { lang } = useLang()
+  const day = (s: string) => new Date(s).toLocaleDateString(loc(lang), { day: 'numeric', month: 'short', year: 'numeric' })
+  const time = (s: string) => new Date(s).toLocaleString(loc(lang), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  const checkLabel = (k: CheckKey) => (lang === 'ar' ? t(`cert.check.${k}` as DashKey, { days: CERTIFICATION_WINDOW_DAYS }) : CHECK_LABEL[k])
+  const parseError = (msg: string) => {
+    if (lang !== 'ar') return msg
+    if (msg === 'Set at least one requirement') return t('cert.err.none')
+    if (msg === 'Criteria are missing') return t('cert.err.missing')
+    const m = /^Invalid value for (\w+)$/.exec(msg)
+    return m && (CRITERIA_KEYS as readonly string[]).includes(m[1]) ? t('cert.err.invalid', { field: checkLabel(m[1] as CheckKey) }) : msg
+  }
 
   async function load() {
     try {
@@ -60,39 +79,39 @@ export default function CertificationPanel({ initial }: { initial?: Overview }) 
       const res = await fetch('/api/certifications', { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
       const out = await res.json().catch(() => ({})) as { error?: string }
       if (!res.ok) {
-        setMessage(out.error === 'already_certified' ? 'This rep already holds that certificate.'
-          : out.error === 'criteria_not_met' ? 'The rep does not meet the requirements. Give a written reason to issue an exception.'
-          : out.error ?? 'Could not save. Try again.')
+        setMessage(out.error === 'already_certified' ? t('cert.already')
+          : out.error === 'criteria_not_met' ? t('cert.notMet')
+          : out.error ?? t('cert.saveFailed'))
         return
       }
       setMessage(done); setExceptionFor(null); await load()
-    } catch { setMessage('Could not save. Try again.') } finally { setBusy(null) }
+    } catch { setMessage(t('cert.saveFailed')) } finally { setBusy(null) }
   }
 
-  if (failed) return <p role="alert">Could not load certification.</p>
-  if (!data) return <p role="status">Loading…</p>
+  if (failed) return <p role="alert">{t('cert.loadFailed')}</p>
+  if (!data) return <p role="status">{t('pin.loading')}</p>
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <section aria-label="Requirements" style={box}>
-        <label style={{ display: 'block', fontSize: 14, marginBottom: 10 }}>Certificate name
+      <section aria-label={t('cert.requirements')} style={box}>
+        <label style={{ display: 'block', fontSize: 14, marginBottom: 10 }}>{t('cert.name')}
           <input style={{ ...input, marginTop: 4 }} maxLength={120} value={program} onChange={e => setProgram(e.target.value)} />
         </label>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 10 }}>
           {CRITERIA_KEYS.map((k: CheckKey) => (
-            <label key={k} style={{ fontSize: 13 }}>{CHECK_LABEL[k]}
+            <label key={k} style={{ fontSize: 13 }}>{checkLabel(k)}
               <input type="number" min={0} style={{ ...input, marginTop: 4 }} value={criteria[k]}
                 onChange={e => setCriteria({ ...criteria, [k]: e.target.value === '' ? Number.NaN : Number(e.target.value) })} />
             </label>
           ))}
         </div>
         <p style={{ fontSize: 13, color: 'var(--ink-dim)', margin: '8px 0 0' }}>
-          0 means not required. Evidence is read live from each rep’s practice records, which the rep’s own account writes, so treat a pass as a guide, not proof. You decide whether to issue. Voice figures cover the last {data.windowDays} days.
-          {!parsed.ok && <strong style={{ color: 'var(--red)' }}> {parsed.error}.</strong>}
+          {t('cert.explain', { days: data.windowDays })}
+          {!parsed.ok && <strong style={{ color: 'var(--red)' }}> {parseError(parsed.error)}.</strong>}
         </p>
       </section>
 
-      {data.reps.length === 0 && <p style={{ color: 'var(--ink-dim)' }}>No reps in your team yet.</p>}
+      {data.reps.length === 0 && <p style={{ color: 'var(--ink-dim)' }}>{t('pin.noReps')}</p>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {data.reps.map(rep => {
           const eligibility = parsed.ok ? evaluate(rep.evidence, parsed.criteria) : null
@@ -100,29 +119,29 @@ export default function CertificationPanel({ initial }: { initial?: Overview }) 
           return (
             <article key={rep.id} style={box}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <strong>{rep.name ?? 'Rep'}</strong>
-                {held ? <span style={chip(true)}>Certified {day(held.issuedAt)}</span>
-                  : eligibility && <span style={chip(eligibility.met)}>{eligibility.met ? 'Eligible' : 'Not yet'}</span>}
+                <strong>{rep.name ?? t('dash.rep')}</strong>
+                {held ? <span style={chip(true)}>{t('cert.certified', { date: day(held.issuedAt) })}</span>
+                  : eligibility && <span style={chip(eligibility.met)}>{eligibility.met ? t('cert.eligible') : t('cert.notYet')}</span>}
               </div>
               {eligibility && (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
                   {eligibility.checks.map(c => (
-                    <span key={c.key} style={chip(c.passed)}>{CHECK_LABEL[c.key]}: {c.actual ?? 'no data'} / {c.required}</span>
+                    <span key={c.key} style={chip(c.passed)}>{checkLabel(c.key)}: {c.actual ?? t('cert.noData')} / {c.required}</span>
                   ))}
                 </div>
               )}
               {!held && eligibility && (
                 eligibility.met ? (
-                  <button disabled={busy === rep.id || !program.trim()} onClick={() => send('POST', { repId: rep.id, programName: program, criteria }, rep.id, `Certificate issued to ${rep.name ?? 'the rep'}.`)}>Issue certificate</button>
+                  <button disabled={busy === rep.id || !program.trim()} onClick={() => send('POST', { repId: rep.id, programName: program, criteria }, rep.id, t('cert.issued', { name: rep.name ?? t('pin.theRep') }))}>{t('cert.issue')}</button>
                 ) : exceptionFor === rep.id ? (
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <input aria-label={`Exception reason for ${rep.name ?? 'rep'}`} style={{ ...input, flex: '1 1 240px', width: 'auto' }} maxLength={500} placeholder="Why is an exception justified?"
+                    <input aria-label={t('cert.exceptionFor', { name: rep.name ?? t('pin.theRep') })} style={{ ...input, flex: '1 1 240px', width: 'auto' }} maxLength={500} placeholder={t('cert.whyException')}
                       value={reasons[rep.id] ?? ''} onChange={e => setReasons({ ...reasons, [rep.id]: e.target.value })} />
                     <button disabled={busy === rep.id || !(reasons[rep.id] ?? '').trim() || !program.trim()}
-                      onClick={() => send('POST', { repId: rep.id, programName: program, criteria, exceptionReason: reasons[rep.id] }, rep.id, `Exception certificate issued to ${rep.name ?? 'the rep'}.`)}>Issue as exception</button>
-                    <button onClick={() => setExceptionFor(null)}>Cancel</button>
+                      onClick={() => send('POST', { repId: rep.id, programName: program, criteria, exceptionReason: reasons[rep.id] }, rep.id, t('cert.exceptionIssued', { name: rep.name ?? t('pin.theRep') }))}>{t('cert.issueException')}</button>
+                    <button onClick={() => setExceptionFor(null)}>{t('assign.cancel')}</button>
                   </div>
-                ) : <button onClick={() => setExceptionFor(rep.id)}>Issue as exception…</button>
+                ) : <button onClick={() => setExceptionFor(rep.id)}>{t('cert.issueExceptionOpen')}</button>
               )}
             </article>
           )
@@ -130,25 +149,25 @@ export default function CertificationPanel({ initial }: { initial?: Overview }) 
       </div>
       <p role="status" style={{ minHeight: 20 }}>{message}</p>
 
-      <section aria-label="Issued certificates">
-        <h3 style={{ fontSize: 15, margin: '0 0 8px' }}>Issued certificates</h3>
-        {data.certificates.length === 0 && <p style={{ color: 'var(--ink-dim)' }}>None yet.</p>}
+      <section aria-label={t('cert.issuedTitle')}>
+        <h3 style={{ fontSize: 15, margin: '0 0 8px' }}>{t('cert.issuedTitle')}</h3>
+        {data.certificates.length === 0 && <p style={{ color: 'var(--ink-dim)' }}>{t('cert.noneYet')}</p>}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {data.certificates.map(c => (
             <article key={c.id} style={box}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                <span><strong>{c.repName}</strong> · {c.program} · {day(c.issuedAt)}{!c.criteriaMet && ' · exception'}</span>
-                <span style={chip(!c.revokedAt)}>{c.revokedAt ? `Withdrawn ${day(c.revokedAt)}` : 'Valid'}</span>
+                <span><strong>{c.repName}</strong> · {c.program} · {day(c.issuedAt)}{!c.criteriaMet && ` · ${t('cert.exceptionTag')}`}</span>
+                <span style={chip(!c.revokedAt)}>{c.revokedAt ? t('cert.withdrawnOn', { date: day(c.revokedAt) }) : t('cert.valid')}</span>
               </div>
-              {c.exceptionReason && <div style={{ fontSize: 13, color: 'var(--ink-dim)', marginTop: 4 }}>Exception: {c.exceptionReason}</div>}
-              {c.revokeReason && <div style={{ fontSize: 13, color: 'var(--ink-dim)', marginTop: 4 }}>Reason withdrawn: {c.revokeReason}</div>}
+              {c.exceptionReason && <div style={{ fontSize: 13, color: 'var(--ink-dim)', marginTop: 4 }}>{t('cert.exception')} {c.exceptionReason}</div>}
+              {c.revokeReason && <div style={{ fontSize: 13, color: 'var(--ink-dim)', marginTop: 4 }}>{t('cert.reasonWithdrawn')} {c.revokeReason}</div>}
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
-                <a href={`/verify/${c.verifyCode}`} target="_blank" rel="noreferrer" style={{ color: 'var(--cyan)' }}>Open certificate</a>
+                <a href={`/verify/${c.verifyCode}`} target="_blank" rel="noreferrer" style={{ color: 'var(--cyan)' }}>{t('cert.open')}</a>
                 {!c.revokedAt && <>
-                  <input aria-label={`Reason to withdraw ${c.repName}'s certificate`} style={{ ...input, flex: '1 1 220px', width: 'auto' }} maxLength={500} placeholder="Reason to withdraw"
+                  <input aria-label={t('cert.withdrawFor', { name: c.repName })} style={{ ...input, flex: '1 1 220px', width: 'auto' }} maxLength={500} placeholder={t('cert.withdrawReason')}
                     value={reasons[c.id] ?? ''} onChange={e => setReasons({ ...reasons, [c.id]: e.target.value })} />
                   <button disabled={busy === c.id || !(reasons[c.id] ?? '').trim()}
-                    onClick={() => send('PATCH', { id: c.id, reason: reasons[c.id] }, c.id, 'Certificate withdrawn.')}>Withdraw</button>
+                    onClick={() => send('PATCH', { id: c.id, reason: reasons[c.id] }, c.id, t('cert.withdrawnMsg'))}>{t('cert.withdraw')}</button>
                 </>}
               </div>
             </article>
@@ -156,15 +175,15 @@ export default function CertificationPanel({ initial }: { initial?: Overview }) 
         </div>
       </section>
 
-      <section aria-label="Audit trail">
-        <h3 style={{ fontSize: 15, margin: '0 0 4px' }}>Audit trail</h3>
-        <p style={{ fontSize: 13, color: 'var(--ink-dim)', margin: '0 0 8px' }}>Written automatically when a certificate is issued or withdrawn. Entries cannot be edited or deleted.</p>
-        {data.audit.length === 0 && <p style={{ color: 'var(--ink-dim)' }}>No events yet.</p>}
+      <section aria-label={t('cert.audit')}>
+        <h3 style={{ fontSize: 15, margin: '0 0 4px' }}>{t('cert.audit')}</h3>
+        <p style={{ fontSize: 13, color: 'var(--ink-dim)', margin: '0 0 8px' }}>{t('cert.auditHint')}</p>
+        {data.audit.length === 0 && <p style={{ color: 'var(--ink-dim)' }}>{t('cert.noEvents')}</p>}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {data.audit.map(e => (
             <div key={e.id} style={{ ...box, fontSize: 14, lineHeight: 1.5 }}>
-              <span style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink-dim)' }}>{time(e.at)} · {e.actor ?? 'Unknown'}</span>
-              <div>{describeEvent(e)}</div>
+              <span style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--ink-dim)' }}>{time(e.at)} · {e.actor ?? t('cert.unknown')}</span>
+              <div>{describeEvent(e, lang)}</div>
             </div>
           ))}
         </div>

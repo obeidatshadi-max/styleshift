@@ -89,27 +89,27 @@ export default async function DashboardPage() {
           queue={coachingQueue} current={assignment}
           reps={stats.reps.map(r => ({ id: r.id, name: r.display_name }))}
         />
-        <Panel titleKey="dash.panel.scenarios" englishOnly><ScenarioEditorPanel /></Panel>
+        <Panel titleKey="dash.panel.scenarios"><ScenarioEditorPanel /></Panel>
         {scenarioBuilderEnabled() && (
-          <Panel titleKey="dash.panel.sim" englishOnly>
+          <Panel titleKey="dash.panel.sim">
             <SimScenarioBuilderPanel reps={stats.reps.map(r => ({ id: r.id, name: r.display_name }))} />
           </Panel>
         )}
-        {keyMessageEnabled() && <Panel titleKey="dash.panel.keyMessage" englishOnly><KeyMessagePanel /></Panel>}
-        {methodologyBuilderEnabled() && <Panel titleKey="dash.panel.methodology" englishOnly><MethodologyBuilderPanel /></Panel>}
-        {knowledgePacksEnabled() && <Panel titleKey="dash.panel.knowledge" englishOnly><KnowledgePackPanel /></Panel>}
+        {keyMessageEnabled() && <Panel titleKey="dash.panel.keyMessage"><KeyMessagePanel /></Panel>}
+        {methodologyBuilderEnabled() && <Panel titleKey="dash.panel.methodology"><MethodologyBuilderPanel /></Panel>}
+        {knowledgePacksEnabled() && <Panel titleKey="dash.panel.knowledge"><KnowledgePackPanel /></Panel>}
         <Panel titleKey="dash.panel.pin"><RepPinPanel /></Panel>
-        <Panel titleKey="dash.panel.doctors" englishOnly><CompanyDoctorsPanel reps={stats.reps.map(r => ({ id: r.id, name: r.display_name }))} /></Panel>
+        <Panel titleKey="dash.panel.doctors"><CompanyDoctorsPanel reps={stats.reps.map(r => ({ id: r.id, name: r.display_name }))} /></Panel>
         <Panel titleKey="dash.panel.leaderboard"><Leaderboard reps={stats?.reps ?? []} /></Panel>
         <Panel titleKey="dash.panel.heatmap"><SkillHeatmap levelAccuracy={stats?.levelAccuracy ?? []} /></Panel>
         <Panel titleKey="dash.panel.voice">
           <VoicePracticePanel stats={voiceStats} reps={stats.reps.map(r => ({ id: r.id, name: r.display_name }))} />
         </Panel>
-        <Panel titleKey="dash.panel.improvement" englishOnly><ImprovementBoardPanel /></Panel>
+        <Panel titleKey="dash.panel.improvement"><ImprovementBoardPanel /></Panel>
         <Panel titleKey="dash.panel.trends">
           <BehavioralTrendsPanel reps={stats.reps.map(r => ({ id: r.id, name: r.display_name }))} trendsByRep={behavioralTrends} />
         </Panel>
-        {certificationEnabled() && <Panel titleKey="dash.panel.cert" englishOnly><CertificationPanel /></Panel>}
+        {certificationEnabled() && <Panel titleKey="dash.panel.cert"><CertificationPanel /></Panel>}
         <Panel titleKey="dash.panel.activity"><ActivityBar activity={stats?.activity ?? []} /></Panel>
         {stats?.inviteCode && (
           <Panel titleKey="dash.panel.invite">

@@ -30,7 +30,10 @@ export default function Leaderboard({ reps }: Props) {
   )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+    // Six columns need ~600px. On a phone the table scrolls sideways inside the
+    // panel instead of pushing the whole page wider than the screen.
+    <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 0, minWidth: 600 }}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 100px 80px 80px 90px 100px', gap: 8, padding: '8px 12px', fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '.15em', textTransform: 'uppercase', color: 'var(--ink-dim)', borderBottom: '1px solid var(--line)' }}>
         <span>Rep</span>
         <span style={{ textAlign: 'center' }}>Rank</span>
@@ -71,6 +74,7 @@ export default function Leaderboard({ reps }: Props) {
           </div>
         )
       })}
+    </div>
     </div>
   )
 }

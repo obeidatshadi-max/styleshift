@@ -73,7 +73,9 @@ export default async function ReportPage() {
 
         {/* Leaderboard */}
         <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 10px' }}>Team Leaderboard</h2>
-        <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 26 }}>
+        {/* On a phone the wide table scrolls inside this box, not the whole page. */}
+        <div style={{ overflowX: 'auto', marginBottom: 26 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr>
               <th style={{ ...th, width: 36 }}>#</th>
@@ -101,6 +103,7 @@ export default async function ReportPage() {
             ))}
           </tbody>
         </table>
+        </div>
 
         {/* Skill gaps */}
         <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 10px' }}>Skill Gap by Level</h2>

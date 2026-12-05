@@ -33,6 +33,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ company: existingCompany })
   }
 
+  // Only an account that is not yet in any team may create one. A rep who
+  // already belongs to a team must not be able to leave it and make
+  // themselves manager of a new one (this route writes with the admin
+  // client, so the profile trigger does not stop it).
+  if (!existingProfile) {
+    return NextResponse.json({ error: 'Account profile not found. Please sign out and sign in again.' }, { status: 409 })
+  }
+  if (existingProfile.company_id) {
+    return NextResponse.json({ error: 'You already belong to a team. Ask your manager for help.' }, { status: 403 })
+  }
+
   const { data: company, error: companyError } = await admin
     .from('companies')
     .insert({ name: companyName.trim(), plan: 'free' })
@@ -41,12 +52,20 @@ export async function POST(request: Request) {
 
   if (companyError) return NextResponse.json({ error: companyError.message }, { status: 500 })
 
-  const { error: profileError } = await admin
+  // `is('company_id', null)` repeats the check above inside the write, so a
+  // profile that joined a team in between is left alone.
+  const { data: updated, error: profileError } = await admin
     .from('profiles')
     .update({ company_id: company.id, role: 'manager', display_name: user.email?.split('@')[0] })
     .eq('id', user.id)
+    .is('company_id', null)
+    .select('id')
 
-  if (profileError) return NextResponse.json({ error: profileError.message }, { status: 500 })
+  if (profileError || !updated?.length) {
+    await admin.from('companies').delete().eq('id', company.id)
+    if (profileError) return NextResponse.json({ error: profileError.message }, { status: 500 })
+    return NextResponse.json({ error: 'You already belong to a team. Ask your manager for help.' }, { status: 403 })
+  }
 
   return NextResponse.json({ company })
 }

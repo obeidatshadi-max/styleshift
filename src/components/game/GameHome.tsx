@@ -19,6 +19,7 @@ import PrivacyPanel from './PrivacyPanel'
 import ChampionBanner from './ChampionBanner'
 import LeagueStrip from './LeagueStrip'
 import NextActionCard from './NextActionCard'
+import JoinTeamCard from './JoinTeamCard'
 import CoachNudgeCard from './CoachNudgeCard'
 import PushOptIn from './PushOptIn'
 import PracticePatternLine from './PracticePatternLine'
@@ -74,9 +75,12 @@ interface Props {
   /** Opens the saved selling-style result; absent until the check is done. */
   onViewSps?: () => void
   tab: Section
+  /** Rep with no team: show the join-team card and the solo quiz wording. */
+  solo?: boolean
+  onJoinedTeam?: () => void
 }
 
-export default function GameHome({ xp, badges, earnedLevels, decisions, correct, totalReactionMs, reactionCount, confidence, role, daily, standings, assignment, onStartAssignment, onAssignmentShared, avatarUrl, displayName, onUploadAvatar, onStartDaily, onShowHow, onShowPrep, onShowPerform, onShowFieldCards, onOpenCoach, onOpenDoctor, onStartLevel, spsPending, onTakeSps, onViewSps, tab }: Props) {
+export default function GameHome({ xp, badges, earnedLevels, decisions, correct, totalReactionMs, reactionCount, confidence, role, daily, standings, assignment, onStartAssignment, onAssignmentShared, avatarUrl, displayName, onUploadAvatar, onStartDaily, onShowHow, onShowPrep, onShowPerform, onShowFieldCards, onOpenCoach, onOpenDoctor, onStartLevel, spsPending, onTakeSps, onViewSps, tab, solo = false, onJoinedTeam = () => {} }: Props) {
   const [moreOpen, setMoreOpen] = useState(false)
 
   const unlocked = [1, ...earnedLevels.map(n => n + 1)].filter(n => n <= 4)
@@ -193,10 +197,12 @@ export default function GameHome({ xp, badges, earnedLevels, decisions, correct,
 
         {spsPending && !isNew && panel(t('sps.title'),
           <>
-            <div style={{ color:'var(--ink-dim)', fontSize:16, lineHeight:1.55, marginBottom:12 }}>{t('sps.intro')}</div>
+            <div style={{ color:'var(--ink-dim)', fontSize:16, lineHeight:1.55, marginBottom:12 }}>{t(solo ? 'sps.introSolo' : 'sps.intro')}</div>
             <button onClick={onTakeSps} style={{ cursor:'pointer', fontFamily:'var(--mono)', fontSize:14, letterSpacing: 'normal', textTransform:'none', border:'1px solid var(--cyan)', color:'var(--cyan)', background:'transparent', borderRadius:10, padding:'10px 16px', touchAction:'manipulation' }}>{t('sps.start')}</button>
           </>
         )}
+
+        {solo && <JoinTeamCard onJoined={onJoinedTeam} />}
 
         <CoachNudgeCard onOpenCoach={onOpenCoach} onOpenDoctor={onOpenDoctor} />
         <PushOptIn />

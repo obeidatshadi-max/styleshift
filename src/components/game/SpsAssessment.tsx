@@ -9,11 +9,13 @@ interface Props {
   onComplete: (result: SpsResult) => void
   /** A saved result: open straight on the result screen so the rep can read their profile again. */
   initialResult?: SpsResult | null
+  /** No team yet: the intro must not promise that a manager sees the result. */
+  solo?: boolean
 }
 
 const LETTERS = ['A', 'B', 'C', 'D']
 
-export default function SpsAssessment({ onComplete, initialResult }: Props) {
+export default function SpsAssessment({ onComplete, initialResult, solo = false }: Props) {
   const t = useT()
   const { dir } = useLang()
   const { SPS_QUESTIONS_TEXT, SPS_PROFILES_TEXT } = useSpsData()
@@ -58,7 +60,7 @@ export default function SpsAssessment({ onComplete, initialResult }: Props) {
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}><LangToggle /></div>
           {eyebrow(t('sps.eyebrow'))}
           <h2 style={{ fontSize: 'clamp(20px,5vw,28px)', fontWeight: 800, marginBottom: 12, lineHeight: 1.15 }}>{t('sps.title')}</h2>
-          <p style={{ color: 'var(--ink-dim)', fontSize: 16, lineHeight: 1.6, marginBottom: 20 }}>{t('sps.intro')}</p>
+          <p style={{ color: 'var(--ink-dim)', fontSize: 16, lineHeight: 1.6, marginBottom: 20 }}>{t(solo ? 'sps.introSolo' : 'sps.intro')}</p>
           <button style={btnPrimary} onClick={() => setPhase('quiz')}>{t('sps.start')}</button>
         </div>
       </div>

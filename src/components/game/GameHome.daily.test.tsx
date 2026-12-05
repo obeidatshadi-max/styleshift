@@ -59,3 +59,18 @@ describe('rep home daily challenge', () => {
     expect(count(container, SUBTITLE)).toBe(1)
   })
 })
+
+describe('rep home for a rep with no team', () => {
+  it('offers the join-team card and does not promise a manager sees the quiz', () => {
+    const { container } = render(<GameHome {...props} earnedLevels={[1]} spsPending assignment={null} solo />, { wrapper: LanguageProvider })
+    expect(screen.getByRole('region', { name: 'Join your team' })).toBeTruthy()
+    expect(container.textContent).not.toContain("manager's dashboard")
+    expect(container.textContent).toContain('your manager sees it once you join a team')
+  })
+
+  it('shows neither to a rep who is in a team', () => {
+    const { container } = render(<GameHome {...props} earnedLevels={[1]} spsPending assignment={null} />, { wrapper: LanguageProvider })
+    expect(screen.queryByRole('region', { name: 'Join your team' })).toBeNull()
+    expect(container.textContent).toContain("manager's dashboard")
+  })
+})

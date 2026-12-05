@@ -4,6 +4,8 @@ import { useRouter, useParams } from 'next/navigation'
 import { useT, useLang } from '@/lib/i18n'
 import { logInviteEvent } from '@/lib/invite-events'
 import LangToggle from '@/components/LangToggle'
+import { createClient } from '@/lib/supabase-browser'
+import { joinTeam } from '@/lib/join-team'
 
 export default function InvitePage() {
   const router = useRouter()
@@ -17,6 +19,31 @@ export default function InvitePage() {
   const [pin, setPin] = useState('')
   const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
   const [message, setMessage] = useState('')
+
+  // A rep who already signed up alone and is signed in: join with that account (keeps XP and
+  // history) instead of making a second mobile + PIN account.
+  const [soloSignedIn, setSoloSignedIn] = useState(false)
+  const [soloError, setSoloError] = useState('')
+  useEffect(() => {
+    let live = true
+    void (async () => {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      const { data: profile } = await supabase.from('profiles').select('company_id, role').eq('id', user.id).maybeSingle()
+      if (live && profile && profile.role === 'rep' && !profile.company_id) setSoloSignedIn(true)
+    })()
+    return () => { live = false }
+  }, [])
+
+  async function joinWithAccount() {
+    setStatus('loading'); setMessage(''); setSoloError('')
+    const r = await joinTeam(code)
+    if (!r.ok) { setStatus('idle'); setSoloError(t(r.error)); return }
+    setStatus('done')
+    setMessage(t('join.welcome', { name: r.companyName }))
+    setTimeout(() => { router.push('/play'); router.refresh() }, 1400)
+  }
 
   // Top of the invite funnel: an anonymous visitor landing on their manager's
   // link, before any account exists. Fired once per page load, not per retry.
@@ -83,6 +110,15 @@ export default function InvitePage() {
           <div style={{ fontFamily: 'var(--mono)', fontSize: 11, letterSpacing: '.2em', textTransform: 'uppercase', color: 'var(--ink-dim)', marginBottom: 16 }}>
             {t('join.subtitle')}
           </div>
+          {soloSignedIn && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 18, paddingBottom: 18, borderBottom: '1px solid var(--line)' }}>
+              <p style={{ color: 'var(--ink)', fontSize: 14, lineHeight: 1.5, margin: 0 }}>{t('joinTeam.inviteSignedIn')}</p>
+              {soloError && <p role="alert" style={{ color: 'var(--red)', fontSize: 13, margin: 0 }}>{soloError}</p>}
+              <button type="button" onClick={() => void joinWithAccount()} disabled={status === 'loading'} style={btnStyle}>
+                {status === 'loading' ? t('join.loading') : t('joinTeam.inviteUseAccount')}
+              </button>
+            </div>
+          )}
           <form onSubmit={handleJoin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <input
               type="text"

@@ -114,7 +114,8 @@ describe('CallsSideBySide', () => {
   it('shows the whole view in Arabic, right to left, with the quote unchanged', async () => {
     seed(); localStorage.setItem('styleshift_lang', 'ar'); wrap()
     expect(await screen.findByText('المكالمات جنباً إلى جنب')).toBeTruthy()
-    expect(document.documentElement.dir).toBe('rtl')
+    // The provider sets <html dir> in its own effect, which can land just after the Arabic text.
+    await waitFor(() => expect(document.documentElement.dir).toBe('rtl'))
     const cols = screen.getAllByTestId('call-column')
     expect(cols[0].textContent).toContain('ذكر أن وقته محدود')
     expect(cols[0].textContent).toContain('I have one minute.')

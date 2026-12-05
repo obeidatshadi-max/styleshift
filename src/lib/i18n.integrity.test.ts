@@ -35,4 +35,10 @@ describe('i18n dictionaries', () => {
     expect([...en.keys()].filter(key => !ar.has(key))).toEqual([])
     expect([...ar.keys()].filter(key => !en.has(key))).toEqual([])
   })
+  it('keeps the Arabic interface in MSA: no Iraqi colloquial words outside quoted examples', () => {
+    // Feedback can be switched to Iraqi dialect; the interface itself stays in MSA.
+    const colloquial = /ما كو|ماكو|شلون|شنو|سوّي|لحد الآن|بدري|(^|[\s'«])مو\s|(^|[\s'«])اللي\s/
+    const offenders = [...ar].filter(([key, value]) => colloquial.test(value) && !value.includes('"')).map(([key]) => key)
+    expect(offenders).toEqual([])
+  })
 })

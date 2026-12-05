@@ -66,11 +66,13 @@ describe('rep home for a rep with no team', () => {
     expect(screen.getByRole('region', { name: 'Join your team' })).toBeTruthy()
     expect(container.textContent).not.toContain("manager's dashboard")
     expect(container.textContent).toContain('your manager sees it once you join a team')
+    expect(screen.getByRole('link', { name: 'Create a Team →' })).toBeTruthy()
   })
 
   it('shows neither to a rep who is in a team', () => {
     const { container } = render(<GameHome {...props} earnedLevels={[1]} spsPending assignment={null} />, { wrapper: LanguageProvider })
     expect(screen.queryByRole('region', { name: 'Join your team' })).toBeNull()
     expect(container.textContent).toContain("manager's dashboard")
+    expect(screen.queryByRole('link', { name: 'Create a Team →' })).toBeNull()
   })
 })

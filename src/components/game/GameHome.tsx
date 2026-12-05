@@ -429,9 +429,10 @@ export default function GameHome({ xp, badges, earnedLevels, decisions, correct,
       <div className="home-utility-links">
         {role === 'manager' ? (
           <a href="/dashboard" style={navLinkStyle}>{t('nav.managerDashboard')}</a>
-        ) : (
+        ) : solo ? (
+          // Only a rep without a team can start one; a team member would only be confused by it.
           <a href="/onboarding" style={navLinkStyle}>{t('nav.createTeam')}</a>
-        )}
+        ) : null}
         <button onClick={onShowHow} style={navLinkStyle}>{t('how.reopen')}</button>
         <button onClick={onShowFieldCards} style={navLinkStyle}>{t('nav.fieldCards')}</button>
         <button onClick={signOut} style={navLinkStyle}>{t('nav.signOut')}</button>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { LanguageProvider, useLang, useT } from '@/lib/i18n'
 
 afterEach(() => { cleanup(); localStorage.clear() })
@@ -20,7 +20,7 @@ it('switches to Arabic once its text has loaded, and back to English at once', a
   fireEvent.click(button)
   await screen.findByText(/^ar:/, {}, { timeout: 5000 })
   expect(button.textContent).not.toContain('toggle.switchTo')
-  expect(document.documentElement.dir).toBe('rtl')
+  await waitFor(() => expect(document.documentElement.dir).toBe('rtl'))
   await act(async () => { fireEvent.click(button) })
   expect(button.textContent?.startsWith('en:')).toBe(true)
 })

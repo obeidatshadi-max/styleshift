@@ -53,7 +53,7 @@ describe('send route', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const table = (rows: unknown[]): any => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const q: any = { select: () => q, eq: () => q, not: () => q, is: () => q, order: () => q, limit: () => q, update: vi.fn(() => q), delete: vi.fn(() => q), then: (res: (v: unknown) => void) => res({ data: rows, error: null }) }
+    const q: any = { select: () => q, eq: () => q, in: () => q, not: () => q, is: () => q, order: () => q, limit: () => q, update: vi.fn(() => q), delete: vi.fn(() => q), then: (res: (v: unknown) => void) => res({ data: rows, error: null }) }
     return q
   }
   const row = (over: Record<string, unknown>) => ({ id: 's1', rep_id: 'r1', endpoint: fcm, p256dh: 'p', auth: 'a', tz: 'Asia/Baghdad', lang: 'en', last_sent_on: null, last_nudge_key: null, ...over })
@@ -76,7 +76,7 @@ describe('send route', () => {
       row({ id: 's2', endpoint: 'https://fcm.googleapis.com/fcm/send/gone' }),
       row({ id: 's3', rep_id: 'r2', endpoint: fcm + '3', last_sent_on: '2026-10-10' }),
     ]
-    const tables = { push_subscriptions: table(subs), doctors: table([{ id: 'd1', name: 'Dr. X', plan_objective: 'Agree a trial' }]), coach_debriefs: table([]), doctor_visits: table([]) }
+    const tables = { push_subscriptions: table(subs), profiles: table([]), doctors: table([{ id: 'd1', name: 'Dr. X', plan_objective: 'Agree a trial' }]), coach_debriefs: table([]), doctor_visits: table([]) }
     vi.mocked(createAdminClient).mockReturnValue({ from: (name: keyof typeof tables) => tables[name] } as never)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     vi.mocked(webpush.sendNotification).mockImplementation((async (s: any) => {
@@ -90,13 +90,25 @@ describe('send route', () => {
     expect(tables.push_subscriptions.update).toHaveBeenCalledWith({ last_sent_on: '2026-10-10', last_nudge_key: 'plan:d1:Agree a trial' })
     vi.useRealTimers()
   })
-  it('does not repeat the same nudge to the same device', async () => {
+  it('does not repeat the same nudge to the same device, nor remind a rep who already opened the app today', async () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-11T08:00:00Z'))
     const subs = [row({ last_sent_on: '2026-10-10', last_nudge_key: 'plan:d1:Agree a trial' })]
-    const tables = { push_subscriptions: table(subs), doctors: table([{ id: 'd1', name: 'Dr. X', plan_objective: 'Agree a trial' }]), coach_debriefs: table([]), doctor_visits: table([]) }
+    const tables = { push_subscriptions: table(subs), profiles: table([{ id: 'r1', last_visit: '2026-10-11' }]), doctors: table([{ id: 'd1', name: 'Dr. X', plan_objective: 'Agree a trial' }]), coach_debriefs: table([]), doctor_visits: table([]) }
     vi.mocked(createAdminClient).mockReturnValue({ from: (name: keyof typeof tables) => tables[name] } as never)
     expect(await (await send(sendReq('secret'))).json()).toMatchObject({ due: 1, sent: 0 })
     expect(webpush.sendNotification).not.toHaveBeenCalled()
+    vi.useRealTimers()
+  })
+  it('sends the daily practice reminder, in the rep language, when there is no coach reminder and the rep has not opened the app today', async () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-11T08:00:00Z'))
+    const subs = [row({ lang: 'ar', last_sent_on: '2026-10-10', last_nudge_key: 'plan:d1:Agree a trial' }), row({ id: 's9', rep_id: 'r9', endpoint: fcm + '9', last_nudge_key: 'plan:d1:Agree a trial' })]
+    const tables = { push_subscriptions: table(subs), profiles: table([{ id: 'r1', last_visit: '2026-10-09' }, { id: 'r9', last_visit: '2026-10-11' }]), doctors: table([{ id: 'd1', name: 'Dr. X', plan_objective: 'Agree a trial' }]), coach_debriefs: table([]), doctor_visits: table([]) }
+    vi.mocked(createAdminClient).mockReturnValue({ from: (name: keyof typeof tables) => tables[name] } as never)
+    vi.mocked(webpush.sendNotification).mockResolvedValue({} as never)
+    expect(await (await send(sendReq('secret'))).json()).toMatchObject({ due: 2, sent: 1 })
+    expect(vi.mocked(webpush.sendNotification).mock.calls[0][0]).toMatchObject({ endpoint: fcm })
+    expect(JSON.parse(vi.mocked(webpush.sendNotification).mock.calls[0][1] as string)).toEqual({ title: 'تحدي اليوم جاهز', body: 'ثلاثة سيناريوهات سريعة بانتظارك. التدرّب القليل كل يوم يبني العادة.', url: '/play' })
+    expect(tables.push_subscriptions.update).toHaveBeenCalledWith({ last_sent_on: '2026-10-11', last_nudge_key: 'practice:2026-10-11' })
     vi.useRealTimers()
   })
 })

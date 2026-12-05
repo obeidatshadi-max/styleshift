@@ -27,7 +27,24 @@ describe('voice partner session store', () => {
       { turn_index: 0, role: 'doctor', clear_steps_hit: [], doctor_id: 'd1' },
       { turn_index: 1, role: 'rep', clear_steps_hit: ['listen'], doctor_id: 'd1' }, { turn_index: 2, role: 'doctor', clear_steps_hit: [], doctor_id: 'd1' },
     ])
-    expect(await sessionState(db, 's1', 'rep-1')).toEqual({ started: true, doctorId: 'd1', rowCount: 4, count: 2, clearSteps: ['listen', 'clarify'], resolved: false })
+    expect(await sessionState(db, 's1', 'rep-1')).toMatchObject({ started: true, doctorId: 'd1', rowCount: 4, count: 2, clearSteps: ['listen', 'clarify'], resolved: false })
+  })
+  it('rebuilds the conversation, the latest doctor state and the objection from the stored rows', async () => {
+    const st = (trust: number) => ({ trust, skepticism: 50, engagement: 50, time_pressure: 40 })
+    const { db } = admin([
+      { turn_index: 2, role: 'doctor', text: 'Price is not my concern.', clear_steps_hit: [], doctor_id: 'd1', objection_type: 'doubt', ...st(35) },
+      { turn_index: 0, role: 'doctor', text: 'Why switch?', clear_steps_hit: [], doctor_id: 'd1', objection_type: 'doubt', ...st(30) },
+      { turn_index: 1, role: 'rep', text: 'It is cheaper.', clear_steps_hit: [], doctor_id: 'd1', objection_type: 'doubt', ...st(35) },
+    ])
+    expect(await sessionState(db, 's1', 'rep-1')).toMatchObject({
+      history: [{ role: 'doctor', text: 'Why switch?' }, { role: 'rep', text: 'It is cheaper.' }, { role: 'doctor', text: 'Price is not my concern.' }],
+      state: { trust: 35, skepticism: 50, engagement: 50, timePressure: 40 },
+      objectionType: 'doubt',
+    })
+  })
+  it('gives no state when the stored row has none', async () => {
+    const { db } = admin([{ turn_index: 0, role: 'doctor', text: 'Hi', clear_steps_hit: [], doctor_id: 'd1', objection_type: 'doubt', trust: null }])
+    expect((await sessionState(db, 's1', 'rep-1')).state).toBeNull()
   })
   it('a session the server never opened has not started', async () => {
     expect((await sessionState(admin([]).db, 's1', 'rep-1')).started).toBe(false)

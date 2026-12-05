@@ -104,7 +104,6 @@ export async function POST(req: Request) {
 
   const clearStepsHit = parseClearStepsHit(form.get('clearStepsHit'))
   if (clearStepsHit === null) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
-  const clarifyUnlocked = clearStepsHit.includes('clarify')
 
   // The client resends the whole conversation each turn, so `history` is
   // untrusted input that gets interpolated verbatim into the guardrailed judge
@@ -149,9 +148,16 @@ export async function POST(req: Request) {
   if (stored.resolved || (stored.started && stored.count >= TURN_CAP)) return NextResponse.json({ error: 'session_resolved' }, { status: 409 })
   // Turn count comes from the server's rows when it has them, never from the resent history.
   const turnCount = (stored.started ? stored.count : history.filter(h => h.role === 'rep').length) + 1
+  // Once the server has the session's rows, the judge reads the conversation, the doctor's state,
+  // the CLEAR steps and the objection from them: an edited history or state sent by the browser
+  // cannot change what is judged. Without stored rows nothing from this session is saved anyway.
+  const judgedHistory = stored.started ? stored.history : history
+  const judgedState = stored.started && stored.state ? stored.state : state
+  const objectionType = stored.started && stored.objectionType ? stored.objectionType : objectionTypeRaw
+  const clarifyUnlocked = (stored.started ? stored.clearSteps : clearStepsHit).includes('clarify')
   const ihiaContext = await voiceVocabulary(supabase)
   const prompt = buildJudgePrompt(
-    doctor as Doctor, style, lang, historyContext, history, repText, turnCount, objectionTypeRaw, state, clarifyUnlocked,
+    doctor as Doctor, style, lang, historyContext, judgedHistory, repText, turnCount, objectionType, judgedState, clarifyUnlocked,
   )
 
   let res: Response
@@ -176,7 +182,7 @@ export async function POST(req: Request) {
   if (!judged) return NextResponse.json({ error: 'invalid' }, { status: 422 })
 
   const outcome = resolveTurn(turnCount, judged.personaState)
-  const nextState = applyStateDelta(state, judged.stateDelta)
+  const nextState = applyStateDelta(judgedState, judged.stateDelta)
 
   // Best-effort evidence store (see open/route.ts's insert for the same
   // rationale) — insert the rep's line and the doctor's reply as two rows,
@@ -186,13 +192,13 @@ export async function POST(req: Request) {
   const { error: turnInsertError } = await admin.from('conversation_turns').insert([
     {
       session_id: sessionId, rep_id: user.id, doctor_id: doctorId, turn_index: baseIndex,
-      role: 'rep', text: repText, objection_type: objectionTypeRaw, clear_steps_hit: judged.clearSteps,
+      role: 'rep', text: repText, objection_type: objectionType, clear_steps_hit: judged.clearSteps,
       trust: nextState.trust, skepticism: nextState.skepticism, engagement: nextState.engagement, time_pressure: nextState.timePressure,
       started_at: repStartedAt, ended_at: repEndedAt,
     },
     {
       session_id: sessionId, rep_id: user.id, doctor_id: doctorId, turn_index: baseIndex + 1,
-      role: 'doctor', text: judged.doctorReply, objection_type: objectionTypeRaw, clear_steps_hit: [],
+      role: 'doctor', text: judged.doctorReply, objection_type: objectionType, clear_steps_hit: [],
       trust: nextState.trust, skepticism: nextState.skepticism, engagement: nextState.engagement, time_pressure: nextState.timePressure,
       started_at: null, ended_at: null, // patched by /api/voice-partner/turn-timing once TTS finishes playing
     },
@@ -205,7 +211,7 @@ export async function POST(req: Request) {
   let saved: boolean | undefined
   if (outcome !== 'continue') {
     saved = stored.started && (await recordResolvedSession(admin, {
-      id: sessionId, repId: user.id, doctorId, style: (doctor as Doctor).style, objectionType: objectionTypeRaw, outcome,
+      id: sessionId, repId: user.id, doctorId, style: (doctor as Doctor).style, objectionType, outcome,
       clearSteps: [...stored.clearSteps, ...judged.clearSteps], turnCount,
       difficulty: isDifficulty(difficultyRaw) ? difficultyRaw : null,
     })) !== 'failed'

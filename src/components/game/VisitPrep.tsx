@@ -974,7 +974,7 @@ function DoctorRoleplayHistory({ doctorId, name }: { doctorId: string; name: str
         <button key={entry.sim.id} type="button" onClick={() => setOpenSimId(entry.sim.id)}
           style={{ ...card, display:'block', width:'100%', textAlign:'start', cursor:'pointer', font:'inherit', color:'inherit' }}>
           <div style={dateStyle}>{date(entry.created_at)} · {t('visit.textSimLabel')}</div>
-          {entry.sim.overall != null && <div style={historyRow}><span style={historyLabel}>{t('sim.report.overall')}:</span> {entry.sim.overall}</div>}
+          {entry.sim.overall != null && <div style={historyRow}><span style={historyLabel}>{t('sim.report.overall')}:</span> {entry.sim.overall}/100</div>}
           <div style={historyRow}>{entry.sim.repTurns === 1 ? t('sim.repTurnsOne') : t('sim.repTurns', { n: entry.sim.repTurns })}</div>
           <div style={{ ...historyRow, marginBottom:0, color:'var(--cyan, var(--ink))' }}>{t('visit.viewReport')} ›</div>
         </button>

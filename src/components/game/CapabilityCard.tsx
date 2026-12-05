@@ -30,7 +30,7 @@ function Row({ r, sessions }: { r: DimensionResult; sessions: number }) {
     <li style={{ border: `1px solid ${color}`, borderRadius: 12, padding: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
         <div style={{ fontWeight: 700 }}>{name}</div>
-        <div style={{ fontFamily: 'var(--mono)', color }}>{t(`cap.band.${r.band}`)} · {r.score}</div>
+        <div style={{ fontFamily: 'var(--mono)', color }}>{t(`cap.band.${r.band}`)} · {r.score}/100</div>
       </div>
       <div style={smallLabel}>{t(`cap.conf.${r.confidence}`)} · {t(`cap.trend.${r.trend}`)}</div>
       {r.limit && <div style={{ ...bodyText, color: 'var(--ink-dim)', marginTop: 6 }}>{t(`cap.limit.${r.limit}`)}</div>}
@@ -63,6 +63,7 @@ function Row({ r, sessions }: { r: DimensionResult; sessions: number }) {
  * own words behind it. Silent when the feature is off or there is no history. */
 export default function CapabilityCard() {
   const t = useT()
+  const dimensionLabel = useDimensionLabel()
   const [report, setReport] = useState<CapabilityReport | null>(null)
 
   useEffect(() => {
@@ -72,12 +73,26 @@ export default function CapabilityCard() {
   }, [])
 
   if (!report || report.sessionsConsidered === 0) return null
+  // Capabilities still short of evidence share one line instead of repeating the same notice per row.
+  const ready = CAPABILITY_DIMENSIONS.filter(d => report.dimensions[d].status !== 'insufficient_evidence')
+  const waiting = CAPABILITY_DIMENSIONS.filter(d => report.dimensions[d].status === 'insufficient_evidence')
+  const sessionsShort = Math.max(0, ...waiting.map(d => { const r = report.dimensions[d]; return r.status === 'insufficient_evidence' ? r.needed.sessions - r.sessionsUsed : 0 }))
   return (
     <div style={card}>
       <div style={sectionLabel}>{t('cap.title')}</div>
-      <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {CAPABILITY_DIMENSIONS.map(d => <Row key={d} r={report.dimensions[d]} sessions={report.sessionsConsidered} />)}
-      </ul>
+      {ready.length > 0 && (
+        <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {ready.map(d => <Row key={d} r={report.dimensions[d]} sessions={report.sessionsConsidered} />)}
+        </ul>
+      )}
+      {waiting.length > 0 && (
+        <div data-testid="cap-waiting" style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 12, marginTop: ready.length > 0 ? 10 : 0 }}>
+          <div style={{ ...bodyText, color: 'var(--ink-dim)' }}>{t('cap.waiting', { names: waiting.map(dimensionLabel).join(' · ') })}</div>
+          <div style={{ ...bodyText, color: 'var(--ink-dim)', marginTop: 4 }}>
+            {sessionsShort > 0 ? t('cap.waitingSessions', { n: sessionsShort }) : t('cap.waitingMore')}
+          </div>
+        </div>
+      )}
       <div style={{ ...smallLabel, marginTop: 10 }}>{t('cap.note', { n: report.sessionsConsidered })}</div>
     </div>
   )

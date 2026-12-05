@@ -261,6 +261,13 @@ const AR: Dict = {
   'champion.empty': 'لا يوجد بطل بعد — كن أول أبطال هذا الأسبوع',
   'champion.share': 'شارك عبر واتساب',
   'champion.thisWeek': 'هذا الأسبوع',
+  'champion.card.title': 'بطل StyleShift',
+  'champion.card.first': '🏆 الأول في هذه الدورة',
+  'champion.card.totalXp': 'مجموع نقاط الخبرة',
+  'champion.card.rank': 'الرتبة',
+  'champion.card.tagline': 'StyleShift · إتقان الأساليب الاجتماعية',
+  'champion.card.preparing': 'جارٍ التحضير…',
+  'champion.card.download': '⬇ تنزيل البطاقة (PNG)',
   // mastermind coaching insights
   'mastermind.title': 'رؤى تدريبية',
   'mastermind.pattern': 'النمط',

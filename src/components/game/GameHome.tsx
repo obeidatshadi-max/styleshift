@@ -322,7 +322,7 @@ export default function GameHome({ xp, badges, earnedLevels, decisions, correct,
 
         <ChampionBanner
           companyName={t('eyebrow')}
-          period={new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+          period={new Date().toLocaleDateString(lang === 'ar' ? 'ar-IQ-u-nu-latn' : 'en-GB', { month: 'long', year: 'numeric' })}
         />
 
         <LeagueStrip />

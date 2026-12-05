@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { useT } from '@/lib/i18n'
+import { useLang, useT } from '@/lib/i18n'
 import RecognitionCard from '@/components/dashboard/RecognitionCard'
 import type { Champions } from '@/lib/champions'
 
@@ -11,6 +11,7 @@ interface Props {
 
 export default function ChampionBanner({ companyName, period }: Props) {
   const t = useT()
+  const { lang } = useLang()
   const [data, setData] = useState<Champions | null>(null)
   const [open, setOpen] = useState(false)
   const gold = 'var(--amber)'
@@ -89,6 +90,11 @@ export default function ChampionBanner({ companyName, period }: Props) {
               period={`${t('champion.thisWeek')} · ${period}`}
               onShare={share}
               shareLabel={t('champion.share')}
+              labels={lang === 'ar' ? {
+                champion: t('champion.card.title'), first: t('champion.card.first'), totalXp: t('champion.card.totalXp'),
+                rank: t('champion.card.rank'), tagline: t('champion.card.tagline'),
+                preparing: t('champion.card.preparing'), download: t('champion.card.download'),
+              } : undefined}
             />
           </div>
         </div>

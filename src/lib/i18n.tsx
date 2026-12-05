@@ -282,6 +282,13 @@ const EN: Dict = {
   'champion.empty': 'No champion yet. Be the first this week.',
   'champion.share': 'Share to WhatsApp',
   'champion.thisWeek': 'This Week',
+  'champion.card.title': 'StyleShift Champion',
+  'champion.card.first': '🏆 #1 This Cycle',
+  'champion.card.totalXp': 'Total XP',
+  'champion.card.rank': 'Rank',
+  'champion.card.tagline': 'StyleShift · Social Style Mastery',
+  'champion.card.preparing': 'Preparing…',
+  'champion.card.download': '⬇ Download card (PNG)',
   // mastermind coaching insights
   'mastermind.title': 'Coaching Insights',
   'mastermind.pattern': 'Pattern',

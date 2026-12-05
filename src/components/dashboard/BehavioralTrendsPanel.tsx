@@ -1,6 +1,10 @@
+'use client'
 import type { RepBehavioralTrends } from '@/lib/behavioral-trends-dashboard'
 import type { GravityMetricKey } from '@/lib/behavioral-gravity'
 import type { ObjectionType, ClearStep } from '@/lib/voice-partner-core'
+import { useLang } from '@/lib/i18n'
+import { useDashT } from '@/lib/i18n-dashboard'
+import { localizeInsight } from '@/lib/mastermind-localize'
 
 // Manager-dashboard panel for AI Doctor Phase 5 (Behavioral Gravity +
 // Unused Resource Detector). Server-rendered — data is fetched in
@@ -10,16 +14,6 @@ import type { ObjectionType, ClearStep } from '@/lib/voice-partner-core'
 // "the dashboard is English; reps see localized names in-game") — no i18n
 // keys added here, matching that.
 
-const OBJECTION_LABEL: Record<ObjectionType, string> = {
-  wrong_info: 'Wrong Info', doubt: 'Doubt', true_objection: 'True Objection',
-  indifference: 'Indifference', false_objection: 'False Objection',
-}
-const CLEAR_STEP_LABEL: Record<ClearStep, string> = {
-  clarify: 'Clarify', listen: 'Listen', empathy: 'Empathy', answer: 'Answer', recheck: 'Recheck',
-}
-const METRIC_LABEL: Record<GravityMetricKey, string> = {
-  avgRepTurnLength: 'reply length', openQuestionRatio: 'open-question rate', clearStepsPerTurn: 'CLEAR steps/turn',
-}
 
 interface Props {
   reps: { id: string; name: string | null }[]
@@ -36,6 +30,12 @@ const sectionLabelStyle: React.CSSProperties = {
 }
 
 export default function BehavioralTrendsPanel({ reps, trendsByRep }: Props) {
+  const t = useDashT()
+  const { lang } = useLang()
+  const obj = (o: ObjectionType) => t(`obj.${o}`)
+  const step = (c: ClearStep) => t(`step.${c}`)
+  const metric = (m: GravityMetricKey) => t(`metric.${m}`)
+  const label = { ...sectionLabelStyle, letterSpacing: lang === 'ar' ? 'normal' : sectionLabelStyle.letterSpacing }
   const gravityRows = reps
     .map(r => ({ rep: r, patterns: trendsByRep.get(r.id)?.gravity?.patterns ?? [] }))
     .filter(r => r.patterns.length > 0)
@@ -53,7 +53,7 @@ export default function BehavioralTrendsPanel({ reps, trendsByRep }: Props) {
   if (!anyRepHasEnoughHistory) {
     return (
       <div style={{ color: 'var(--ink-dim)', fontSize: 12.5, lineHeight: 1.5 }}>
-        No patterns found yet. Each rep needs a few finished AI Doctor sessions with Deep Analysis before Behavioral Gravity and Unused Resources can show anything. This fills in as reps practise and review their sessions.
+        {t('trends.empty')}
       </div>
     )
   }
@@ -61,18 +61,20 @@ export default function BehavioralTrendsPanel({ reps, trendsByRep }: Props) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <div style={sectionLabelStyle}>Behavioral Gravity</div>
+        <div style={label}>{t('trends.gravity')}</div>
         {gravityRows.length === 0 ? (
-          <div style={{ color: 'var(--ink-dim)', fontSize: 12.5 }}>No repeated unhelpful habit found yet for any rep.</div>
+          <div style={{ color: 'var(--ink-dim)', fontSize: 12.5 }}>{t('trends.gravityNone')}</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {gravityRows.map(({ rep, patterns }) => (
               <div key={rep.id} style={cardStyle}>
-                <div style={repNameStyle}>{rep.name ?? 'Rep'}</div>
+                <div style={repNameStyle}>{rep.name ?? t('dash.rep')}</div>
                 {patterns.map(p => (
                   <div key={p.trigger} style={metaStyle}>
-                    Under <strong>{OBJECTION_LABEL[p.trigger]}</strong> objections: {METRIC_LABEL[p.metric]} shifts {p.deviationPct > 0 ? '+' : ''}{p.deviationPct}% vs. baseline,
-                    {' '}win rate {p.winRate}% vs. {p.baselineWinRate}% overall ({p.winRateGapPts}pt gap, {p.sessionCount} sessions).
+                    {t('trends.gravityLine', {
+                      objection: obj(p.trigger), metric: metric(p.metric), deviation: `${p.deviationPct > 0 ? '+' : ''}${p.deviationPct}`,
+                      winRate: p.winRate, baseline: p.baselineWinRate, gap: p.winRateGapPts, n: p.sessionCount,
+                    })}
                   </div>
                 ))}
               </div>
@@ -82,18 +84,20 @@ export default function BehavioralTrendsPanel({ reps, trendsByRep }: Props) {
       </div>
 
       <div>
-        <div style={sectionLabelStyle}>Unused Resources</div>
+        <div style={label}>{t('trends.unused')}</div>
         {unusedRows.length === 0 ? (
-          <div style={{ color: 'var(--ink-dim)', fontSize: 12.5 }}>No unused skill found yet for any rep.</div>
+          <div style={{ color: 'var(--ink-dim)', fontSize: 12.5 }}>{t('trends.unusedNone')}</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {unusedRows.map(({ rep, findings }) => (
               <div key={rep.id} style={cardStyle}>
-                <div style={repNameStyle}>{rep.name ?? 'Rep'}</div>
+                <div style={repNameStyle}>{rep.name ?? t('dash.rep')}</div>
                 {findings.map(f => (
                   <div key={f.step} style={metaStyle}>
-                    <strong>{CLEAR_STEP_LABEL[f.step]}</strong> — proven in {OBJECTION_LABEL[f.provenContext]} ({f.provenRate}% of {f.provenSessionCount} sessions),
-                    {' '}rarely used in {OBJECTION_LABEL[f.underusedContext]} ({f.underusedRate}% of {f.underusedSessionCount} sessions).
+                    {t('trends.unusedLine', {
+                      step: step(f.step), proven: obj(f.provenContext), provenRate: f.provenRate, provenN: f.provenSessionCount,
+                      under: obj(f.underusedContext), underRate: f.underusedRate, underN: f.underusedSessionCount,
+                    })}
                   </div>
                 ))}
               </div>
@@ -103,21 +107,21 @@ export default function BehavioralTrendsPanel({ reps, trendsByRep }: Props) {
       </div>
 
       <div>
-        <div style={sectionLabelStyle}>Mastermind Coach</div>
+        <div style={label}>{t('trends.mastermind')}</div>
         {mastermindRows.length === 0 ? (
-          <div style={{ color: 'var(--ink-dim)', fontSize: 12.5 }}>No coaching insight generated yet for any rep.</div>
+          <div style={{ color: 'var(--ink-dim)', fontSize: 12.5 }}>{t('trends.mastermindNone')}</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {mastermindRows.map(({ rep, insights }) => (
               <div key={rep.id} style={cardStyle}>
-                <div style={repNameStyle}>{rep.name ?? 'Rep'}</div>
-                {insights.map((insight, i) => (
+                <div style={repNameStyle}>{rep.name ?? t('dash.rep')}</div>
+                {insights.map(raw => localizeInsight(raw, lang)).map((insight, i) => (
                   <div key={i} style={{ ...metaStyle, marginTop: i === 0 ? 4 : 10, paddingTop: i === 0 ? 0 : 10, borderTop: i === 0 ? undefined : '1px solid var(--line)' }}>
-                    <div><strong>Observation:</strong> {insight.observation}</div>
-                    <div><strong>Pattern:</strong> {insight.pattern}</div>
-                    <div><strong>Impact:</strong> {insight.impact}</div>
-                    <div><strong>Alternative:</strong> {insight.alternative}</div>
-                    <div><strong>Experiment:</strong> {insight.experiment.label}</div>
+                    <div><strong>{t('trends.observation')}</strong> {insight.observation}</div>
+                    <div><strong>{t('trends.pattern')}</strong> {insight.pattern}</div>
+                    <div><strong>{t('trends.impact')}</strong> {insight.impact}</div>
+                    <div><strong>{t('trends.alternative')}</strong> {insight.alternative}</div>
+                    <div><strong>{t('trends.experiment')}</strong> {insight.experiment.label}</div>
                   </div>
                 ))}
               </div>

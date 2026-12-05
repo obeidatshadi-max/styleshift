@@ -43,6 +43,8 @@ interface LevelState {
 
 export default function GameShell() {
   const { profile, badges, completedLevels, loading, setXpTotal, completeLevel, recordDaily, updateAvatar, saveSpsAssessment } = useProfile()
+  // A rep who signed up alone (no team): offer the join-team card and drop the "your manager sees it" promise.
+  const solo = !!profile && profile.role === 'rep' && !profile.company_id
   const { lang } = useLang()
   const t = useT()
   const { L2 } = useGameData()
@@ -256,6 +258,7 @@ export default function GameShell() {
   if (screen === 'sps') {
     return withNav(
       <SpsAssessment
+        solo={solo}
         onComplete={async (result) => {
           await saveSpsAssessment(result)
           setScreen('home')
@@ -366,6 +369,8 @@ export default function GameShell() {
       onTakeSps={() => setScreen('sps')}
       onViewSps={profile?.sps_profile ? () => setScreen('spsView') : undefined}
       tab={section}
+      solo={solo}
+      onJoinedTeam={() => window.location.reload()}
     />
   )
 }

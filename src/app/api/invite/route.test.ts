@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // A small fake of the admin client: every chain records its table, method and filters.
 const m = vi.hoisted(() => ({
   user: { id: 'u1', email: 'boss@example.com' } as null | { id: string; email: string },
-  profile: null as null | { company_id: string | null; role: string },
+  profile: null as null | { company_id: string | null; role: string; display_name?: string | null },
   updatedRows: [{ id: 'u1' }] as { id: string }[],
   calls: [] as { table: string; op: string; args: unknown[] }[],
 }))
@@ -49,6 +49,18 @@ const post = () => POST(new Request('http://localhost/api/invite', {
 const updated = () => m.calls.some(c => c.table === 'profiles' && c.op === 'update')
 
 describe('POST /api/invite', () => {
+  it('keeps the name a solo rep already chose when they join', async () => {
+    m.profile = { company_id: null, role: 'rep', display_name: 'Ali Hassan' }
+    expect((await post()).status).toBe(200)
+    expect(m.calls.find(c => c.table === 'profiles' && c.op === 'update')?.args[0]).toMatchObject({ display_name: 'Ali Hassan' })
+  })
+
+  it('names a rep with no name after the email only as a fallback', async () => {
+    m.profile = { company_id: null, role: 'rep', display_name: null }
+    expect((await post()).status).toBe(200)
+    expect(m.calls.find(c => c.table === 'profiles' && c.op === 'update')?.args[0]).toMatchObject({ display_name: 'someone' })
+  })
+
   it('lets an account with no team join as a rep', async () => {
     m.profile = { company_id: null, role: 'rep' }
     const res = await post()

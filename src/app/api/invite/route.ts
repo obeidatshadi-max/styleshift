@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   // dashboard (the admin client skips the profile trigger).
   const { data: profile } = await admin
     .from('profiles')
-    .select('company_id, role')
+    .select('company_id, role, display_name')
     .eq('id', user.id)
     .maybeSingle()
   if (!profile) return NextResponse.json({ error: 'Account profile not found. Please sign out and sign in again.' }, { status: 409 })
@@ -51,7 +51,8 @@ export async function POST(request: Request) {
   // `is('company_id', null)` repeats the check above inside the write.
   const { data: updated, error: updateError } = await admin
     .from('profiles')
-    .update({ company_id: company.id, role: 'rep', display_name: user.email?.split('@')[0] })
+    // Keep the name the rep already chose; fall back to the email's first part only when there is none.
+    .update({ company_id: company.id, role: 'rep', display_name: profile.display_name?.trim() || user.email?.split('@')[0] })
     .eq('id', user.id)
     .is('company_id', null)
     .select('id')

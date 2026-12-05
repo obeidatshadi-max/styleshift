@@ -6,6 +6,7 @@ import { defaultScoringConfig } from '@/scoring/config'
 import type { MethodologyRecord } from '@/lib/methodologies'
 import { useLang, useT } from '@/lib/i18n'
 import { useDashT, type DashKey } from '@/lib/i18n-dashboard'
+import { localizeServerErrors } from '@/lib/server-errors-ar'
 
 const BEHAVIORS = Object.values(defaultScoringConfig.competencies).flatMap(c => Object.entries(c.behaviors).map(([k, v]) => ({ key: k, description: v.description, negative: v.points < 0 })))
 const label = (v: string) => v.replace(/_/g, ' ')
@@ -94,7 +95,7 @@ export default function MethodologyBuilderPanel() {
     const res = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).catch(() => null)
     setBusy(false)
     if (!res) { setErrors([t('kp.netErr')]); return false }
-    if (!res.ok) { const d = await res.json().catch(() => null); setErrors(d?.errors ?? [t('kp.reqErr')]); return false }
+    if (!res.ok) { const d = await res.json().catch(() => null); setErrors(localizeServerErrors(d?.errors ?? [t('kp.reqErr')], lang)); return false }
     return true
   }
 

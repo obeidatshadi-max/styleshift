@@ -119,6 +119,30 @@ describe('practiceKeyMessage', () => {
     expect((await practiceKeyMessage(ok({ active: false }).db, llm(), REP, 'm1', attempt)).status).toBe(404)
   })
 
+  it('records whether the attempt was spoken or written', async () => {
+    const spoken = ok()
+    await practiceKeyMessage(spoken.db, llm(JSON.stringify(feedback)), REP, 'm1', { ...attempt, spoken: true })
+    expect(spoken.calls.find(c => c.table === 'key_message_attempts')!.arg).toMatchObject({ spoken: true })
+    const written = ok()
+    await practiceKeyMessage(written.db, llm(JSON.stringify(feedback)), REP, 'm1', attempt)
+    expect(written.calls.find(c => c.table === 'key_message_attempts')!.arg).toMatchObject({ spoken: false })
+  })
+
+  it('still saves the attempt before the spoken column exists (migration not run yet)', async () => {
+    const missing = { data: null, error: { code: 'PGRST204', message: "Could not find the 'spoken' column of 'key_message_attempts'" } }
+    const { db, calls } = fakeDb({ profiles: { data: { company_id: 'co', role: 'rep' } }, key_messages: { data: message() }, key_message_attempts: seq(missing, { data: { id: 'att' } }), key_message_progress: { data: null } })
+    const r = await practiceKeyMessage(db, llm(JSON.stringify(feedback)), REP, 'm1', { ...attempt, spoken: true })
+    expect(r).toEqual({ status: 200, body: { id: 'att', feedback } })
+    const inserts = calls.filter(c => c.table === 'key_message_attempts')
+    expect(inserts.map(c => 'spoken' in (c.arg as object))).toEqual([true, false])
+  })
+
+  it('does not retry on other save errors', async () => {
+    const { db, calls } = fakeDb({ profiles: { data: { company_id: 'co', role: 'rep' } }, key_messages: { data: message() }, key_message_attempts: { data: null, error: { code: '23505', message: 'duplicate' } }, key_message_progress: { data: null } })
+    expect((await practiceKeyMessage(db, llm(JSON.stringify(feedback)), REP, 'm1', attempt)).status).toBe(503)
+    expect(calls.filter(c => c.table === 'key_message_attempts').length).toBe(1)
+  })
+
   it('502 and nothing saved when the coach is down or returns junk', async () => {
     const { db, calls } = ok()
     expect((await practiceKeyMessage(db, llm(null), REP, 'm1', attempt)).status).toBe(502)
@@ -148,11 +172,30 @@ describe('listForUser', () => {
       key_message_attempts: { data: [{ key_message_id: 'm-all', rep_id: REP, style: 'driver', attempt_text: 'Shared text', feedback: null, created_at: '2026-11-02T00:00:00Z' }] },
     })
     const r = await listForUser(db, MGR)
-    expect((r.body.messages as Array<{ shared: unknown[] }>)[0].shared).toEqual([{ repName: 'Rana', style: 'driver', text: 'Shared text', feedback: null, createdAt: '2026-11-02T00:00:00Z' }])
+    expect((r.body.messages as Array<{ shared: unknown[] }>)[0].shared).toEqual([{ repName: 'Rana', style: 'driver', text: 'Shared text', feedback: null, createdAt: '2026-11-02T00:00:00Z', spoken: null }])
     const messages = r.body.messages as Array<{ id: string; total: number; completed: number }>
     expect(messages.map(m => m.id)).toEqual(['m-all', 'm-other'])
     expect(messages[0]).toMatchObject({ total: 2, completed: 1 })
     expect(messages[1]).toMatchObject({ total: 1, completed: 0 })
     expect(JSON.stringify(r.body)).not.toContain('m-rep2-own')
+  })
+})
+
+describe('listForUser: spoken label on shared attempts', () => {
+  const row = { id: 'm-all', company_id: 'co', created_by: MGR, created_by_role: 'manager', rep_ids: null, message_text: 'A', mode: 'written', versions: null, due_date: null, doctor_id: null, active: true, created_at: '2026-11-01T00:00:00Z' }
+  const shared = { key_message_id: 'm-all', rep_id: REP, style: 'driver', attempt_text: 'Said aloud', feedback: null, created_at: '2026-11-02T00:00:00Z' }
+  const base = (attempts: Reply | ((op: string) => Reply)) => fakeDb({
+    profiles: seq({ data: { company_id: 'co', role: 'manager' } }, { data: [{ id: REP, display_name: 'Rana' }] }),
+    key_messages: { data: [row] }, key_message_progress: { data: [] }, key_message_attempts: attempts,
+  })
+
+  it('passes the spoken flag to the manager', async () => {
+    const r = await listForUser(base({ data: [{ ...shared, spoken: true }] }).db, MGR)
+    expect((r.body.messages as Array<{ shared: Array<{ spoken: unknown }> }>)[0].shared[0].spoken).toBe(true)
+  })
+
+  it('still lists shared attempts before the spoken column exists', async () => {
+    const r = await listForUser(base(seq({ data: null, error: { code: '42703', message: 'column key_message_attempts.spoken does not exist' } }, { data: [shared] })).db, MGR)
+    expect((r.body.messages as Array<{ shared: Array<{ text: string; spoken: unknown }> }>)[0].shared).toMatchObject([{ text: 'Said aloud', spoken: null }])
   })
 })

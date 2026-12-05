@@ -29,7 +29,9 @@ const map = JSON.parse(readFileSync(join(BASELINE_DIR, 'migration-history-map.js
 // the affected tables and functions re-captured, so both lists are empty again.
 // workshop_objections (Iraqi Objection Bank): 20261127140000 is applied but the snapshot is not re-captured yet,
 // and 20261127150000 (owner_hash) waits for the owner to run it in the SQL editor.
+// key_message_attempts.spoken: 20261205120000 waits for the owner (2026-12-05).
 const KNOWN_TABLE_DRIFT: { table: string; parts: string[] }[] = [
+  { table: 'key_message_attempts', parts: ['columns'] },
   { table: 'workshop_objections', parts: ['missing on the right'] },
 ]
 const KNOWN_FUNCTION_DRIFT: string[] = []
@@ -90,6 +92,7 @@ describe('migration history map', () => {
     // validation migration applied 2026-11-06; server-only insert applied 2026-11-12.
     // Server scoring functions and lock applied 2026-11-27.
     // Objection Bank trainer review fields: waiting for the owner (2026-12-01). Unverified style: waiting (2026-12-02).
-    expect(notApplied).toEqual(['20261127150000_workshop_objections_owner.sql', '20261201120000_workshop_objections_review.sql', '20261201130000_workshop_objections_audio.sql', '20261202120000_workshop_objections_unverified.sql'])
+    // Key message attempt spoken flag: waiting (2026-12-05).
+    expect(notApplied).toEqual(['20261127150000_workshop_objections_owner.sql', '20261201120000_workshop_objections_review.sql', '20261201130000_workshop_objections_audio.sql', '20261202120000_workshop_objections_unverified.sql', '20261205120000_key_message_attempt_spoken.sql'])
   })
 })

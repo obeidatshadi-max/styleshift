@@ -113,11 +113,19 @@ describe('shared Pipecat session endpoint', () => {
     const json = await response.json()
     expect(json).toEqual({ dailyRoom: 'room', dailyToken: 'token', agentName: 'styleshift-voice-partner', sessionId: report.sessionId })
     expect(JSON.stringify(json)).not.toContain(report.botToken)
-    expect(report.callbackBaseUrl).toBe('http://localhost')
+    expect(report.callbackBaseUrl).toBe('https://style-shift.netlify.app')
     const claims = verifyBotToken(report.botToken, 'secret')
     expect(claims).toMatchObject({ userId: 'rep', doctorId: 'doctor', sessionId: report.sessionId })
     // Outlives the agent's ten-minute call limit.
     expect(claims!.exp - Date.now()).toBeGreaterThan(15 * 60 * 1000)
+  })
+  it('takes the report address from server settings, never from the Host header', async () => {
+    vi.stubEnv('VOICE_PARTNER_BOT_TOKEN_SECRET', 'secret')
+    vi.stubEnv('APP_BASE_URL', 'https://app.example.com/')
+    await POST(new Request('https://attacker.example/api/pipecat/session', {
+      method: 'POST', headers: { 'content-type': 'application/json', host: 'attacker.example' }, body: JSON.stringify({ doctorId: 'doctor' }),
+    }))
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).body.report.callbackBaseUrl).toBe('https://app.example.com')
   })
   it('sends no report target when no token secret is configured', async () => {
     vi.stubEnv('VOICE_PARTNER_BOT_TOKEN_SECRET', '')

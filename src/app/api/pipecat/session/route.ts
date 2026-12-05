@@ -11,6 +11,12 @@ const AGENT_NAME = process.env.PIPECAT_AGENT_NAME ?? 'styleshift-voice-partner'
 // The agent ends a call at 10 minutes and reports its transcript afterwards, so the token
 // it reports with must outlive the call.
 const REPORT_TOKEN_TTL_MS = 20 * 60 * 1000
+// Where the agent posts its report. A fixed setting, never the request's Host header: a spoofed
+// host would send the rep's own bot token to a server of their choice, and with it they could
+// report a forged transcript. APP_BASE_URL overrides; URL is the site address Netlify provides.
+function reportOrigin(): string {
+  return new URL(process.env.APP_BASE_URL || process.env.URL || 'https://style-shift.netlify.app').origin
+}
 
 export async function POST(req: Request) {
   const publicKey = process.env.PIPECAT_CLOUD_PUBLIC_KEY
@@ -46,7 +52,7 @@ export async function POST(req: Request) {
   const sessionId = crypto.randomUUID()
   const reportSecret = process.env.VOICE_PARTNER_BOT_TOKEN_SECRET
   const report = reportSecret ? {
-    sessionId, callbackBaseUrl: new URL(req.url).origin,
+    sessionId, callbackBaseUrl: reportOrigin(),
     botToken: signBotToken({ userId: user.id, doctorId: body.doctorId, sessionId }, reportSecret, REPORT_TOKEN_TTL_MS),
   } : null
   const sessionBody = { ...(report ? { report } : {}), ...(ihiaContext ? { ihiaContext } : {}), ...(body.provider ? { provider: body.provider } : {}), lang: body.lang === 'en' ? 'en' : 'ar', difficulty: body.difficulty ?? 'realistic', doctor: {

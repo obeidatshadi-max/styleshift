@@ -122,6 +122,11 @@ export default function MicroPractice({ focusDrillId, onClose }: { focusDrillId?
     )
   }
 
+  // On the home list, drills in another language are left out: telling an Arabic rep to practise in
+  // English is not training they can use. A drill opened on purpose (a coach task, a next-step card)
+  // still opens, with the note below.
+  if (drillLang !== lang && !focusDrillId) return null
+
   return (
     <div style={card}>
       <div style={sectionLabel}>{t('mp.title')}</div>

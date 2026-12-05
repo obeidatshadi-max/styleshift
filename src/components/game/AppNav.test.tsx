@@ -34,6 +34,6 @@ it('reverses arrow navigation for Arabic', async () => {
   render(<View />)
   await act(async () => {})
   fireEvent.keyDown(screen.getByRole('tab', { name: 'التدريب' }), { key: 'ArrowLeft' })
-  expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'الطبيب الذكي' }))
-  expect(screen.getByRole('tab', { name: 'الطبيب الذكي' }).getAttribute('aria-selected')).toBe('true')
+  expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'تحضير الزيارة' }))
+  expect(screen.getByRole('tab', { name: 'تحضير الزيارة' }).getAttribute('aria-selected')).toBe('true')
 })

@@ -20,8 +20,9 @@ interface Props {
 export default function AppNav({ activeSection, onSelectSection, showBack, onBack }: Props) {
   const t = useT()
   const { lang } = useLang()
+  // Arabic labels name what the tab opens: visit prep (doctors + AI doctor practice) and practice with a colleague.
   const labels: Record<Section, string> = lang === 'ar'
-    ? { train: 'التدريب', rehearse: 'الطبيب الذكي', perform: 'تمثيل الأدوار', coach: 'المدرب الذكي' }
+    ? { train: 'التدريب', rehearse: 'تحضير الزيارة', perform: 'مع زميل', coach: 'المدرب الذكي' }
     : { train: 'Train', rehearse: 'AI Doctor', perform: 'Roleplay', coach: 'AI Coach' }
 
   return (

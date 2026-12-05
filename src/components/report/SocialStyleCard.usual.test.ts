@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach } from 'vitest'
 import { createElement } from 'react'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import { SocialStyleCard } from './SocialStyleCard'
 import { LanguageProvider } from '@/lib/i18n'
 import type { SocialStyleSection, UsualVsToday } from '@/schemas/conversationReport'
@@ -107,7 +107,8 @@ describe('in Arabic', () => {
     localStorage.setItem('styleshift_lang', 'ar')
     render_(section(full))
     expect(await screen.findByText('النمط المعتاد')).toBeTruthy()
-    expect(document.documentElement.dir).toBe('rtl')
+    // The provider sets <html dir> in its own effect, which can land just after the Arabic text.
+    await waitFor(() => expect(document.documentElement.dir).toBe('rtl'))
     expect(screen.getByText('هذه المحادثة')).toBeTruthy()
     expect(screen.getByText('ما الذي ما زال غير واضح')).toBeTruthy()
     expect(screen.getByText('تعديل مفيد')).toBeTruthy()

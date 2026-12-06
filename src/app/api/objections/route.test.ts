@@ -122,6 +122,39 @@ describe('/api/objections', () => {
     expect((await post({ action: 'drop' })).status).toBe(400)
   })
 
+  it('saves an entry without a kind (an older page) as an objection, with no reason or outcome', async () => {
+    const { status, json } = await add()
+    expect(status).toBe(200)
+    expect(json.objection).toMatchObject({ kind: 'objection', real_reason: null, outcome: null })
+  })
+
+  it('saves the kind, the real reason behind an excuse, and whether the reply worked', async () => {
+    const { status, json } = await add({ kind: 'excuse', realReason: 'no_trust', rebuttal: 'Offered a sample', outcome: 'a_little' })
+    expect(status).toBe(200)
+    expect(json.objection).toMatchObject({ kind: 'excuse', real_reason: 'no_trust', outcome: 'a_little' })
+    for (const kind of ['interest', 'comment']) expect((await add({ kind })).json.objection.kind).toBe(kind)
+  })
+
+  it('drops a real reason unless the kind is excuse, and an outcome without a reply', async () => {
+    const a = await add({ kind: 'objection', realReason: 'price', outcome: 'yes' })
+    expect(a.status).toBe(200)
+    expect(a.json.objection).toMatchObject({ real_reason: null, outcome: null })
+    const b = await add({ kind: 'interest', rebuttal: '   ', outcome: 'no' })
+    expect(b.json.objection.outcome).toBeNull()
+  })
+
+  it('refuses an unknown kind, real reason or outcome', async () => {
+    expect((await add({ kind: 'brushoff' })).status).toBe(400)
+    expect((await add({ kind: 'excuse', realReason: 'weather' })).status).toBe(400)
+    expect((await add({ rebuttal: 'x', outcome: 'maybe' })).status).toBe(400)
+    expect(rows).toHaveLength(0)
+  })
+
+  it('returns kind, real reason and outcome on the board', async () => {
+    await add({ kind: 'excuse', realReason: 'price', rebuttal: 'x', outcome: 'yes' })
+    expect((await list(ALICE)).json.objections[0]).toMatchObject({ kind: 'excuse', real_reason: 'price', outcome: 'yes' })
+  })
+
   it('rates 1 to 5 stars on your own entry only', async () => {
     const id = (await add()).json.objection.id
     expect((await post({ action: 'rate', id, realism: 4 })).status).toBe(200)

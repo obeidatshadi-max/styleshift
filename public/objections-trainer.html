@@ -72,13 +72,18 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
 .empty{color:var(--ink-soft);font-size:.9rem;padding:12px 2px}
 .audio-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .audio-row audio{width:100%;max-width:360px;height:36px}
+.worked summary{cursor:pointer;font-weight:600}
+.worked h3{font-size:.9rem;margin:14px 0 6px}
+.worked ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:.85rem}
+.worked .ar{direction:rtl;unicode-bidi:isolate;font-family:'Tajawal',sans-serif}
+.worked .who{color:var(--ink-soft);font-size:.75rem}
 </style>
 </head>
 <body>
 <div class="wrap">
   <a class="brand" href="/objections.html">← Objection Bank</a>
   <h1>Objection Bank Review</h1>
-  <p class="sub">Check each objection before it is used in StyleShift. Approve or reject it, fix the Social Style tag or typos, rate how realistic it is, and add a note. Only approved entries may be used in the app.</p>
+  <p class="sub">Check each entry before it is used in StyleShift. Fix what the doctor said (objection, excuse, interest sign or comment) if the rep chose wrong. Approve or reject it, fix the Social Style tag or typos, rate how realistic it is, and add a note. Only approved entries may be used in the app.</p>
 
   <form class="panel" id="keyForm">
     <label class="f" for="keyInput">Trainer key</label>
@@ -99,11 +104,20 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
           <option value="amiable">Amiable</option><option value="analytical">Analytical</option>
           <option value="unverified">Unverified</option>
         </select>
+ <select id="kindFilter" aria-label="Filter by what the doctor said">
+          <option value="">Everything</option>
+          <option value="objection">Real objections</option><option value="excuse">Excuses</option>
+          <option value="interest">Interest signs</option><option value="comment">Comments</option>
+        </select>
         <input type="search" id="search" placeholder="Search text" aria-label="Search">
         <button type="button" id="exportBtn">Export CSV</button>
         <button type="button" id="lockBtn">Lock</button>
       </div>
     </div>
+    <details class="panel worked" id="worked">
+      <summary>Replies that worked</summary>
+      <div id="workedBody"></div>
+    </details>
     <div class="err" id="boardErr" role="alert"></div>
     <div class="list" id="list"></div>
   </section>
@@ -115,6 +129,10 @@ const KEY_STORE = "objection-trainer-key";
 const STYLES = ["driver","expressive","amiable","analytical","unverified"];
 const STYLE_LABEL = {driver:"Driver",expressive:"Expressive",amiable:"Amiable",analytical:"Analytical",unverified:"Unverified"};
 const STATUS_LABEL = {pending:"To review",approved:"Approved",rejected:"Rejected"};
+const KINDS = ["objection","excuse","interest","comment"];
+const KIND_LABEL = {objection:"Real objection",excuse:"Excuse (not the real reason)",interest:"Interest sign",comment:"Comment"};
+const REASON_LABEL = {price:"Price",no_time:"No time",other_company:"Uses another company",no_trust:"Doesn't trust it",not_sure:"Not sure"};
+const OUTCOME_LABEL = {yes:"Worked",a_little:"Worked a little",no:"Did not work"};
 const $ = id => document.getElementById(id);
 
 let key = "";
@@ -156,6 +174,7 @@ function filtered(){
   return docs.filter(d =>
     (!statusFilter || d.review_status === statusFilter) &&
     (!style || d.style === style) &&
+    (!$("kindFilter").value || (d.kind || "objection") === $("kindFilter").value) &&
     (!q || [d.text_ar,d.context,d.rebuttal,d.trainer_note].join(" ").toLowerCase().includes(q)));
 }
 
@@ -167,8 +186,24 @@ function renderTabs(){
     `<button type="button" class="tab" data-status="${v}" aria-pressed="${statusFilter===v}">${l} (${n})</button>`).join("");
 }
 
+/** Replies the rep says worked, not rejected: Worked before Worked a little, then the trainer's realism rating. */
+function renderWorked(){
+  const rank = {yes:0, a_little:1};
+  const good = docs.filter(d => d.rebuttal && (d.outcome === "yes" || d.outcome === "a_little") && d.review_status !== "rejected")
+    .sort((a,b) => rank[a.outcome] - rank[b.outcome] || (b.trainer_realism||0) - (a.trainer_realism||0));
+  if(!good.length){ $("workedBody").innerHTML = `<div class="empty">No reply marked as worked yet.</div>`; return; }
+  $("workedBody").innerHTML = KINDS.map(k => {
+    const items = good.filter(d => (d.kind || "objection") === k);
+    if(!items.length) return "";
+    return `<h3>${KIND_LABEL[k]} (${items.length})</h3><ol>${items.map(d =>
+      `<li><span class="ar">${esc(d.text_ar)}</span><br>Reply: <span class="ar">${esc(d.rebuttal)}</span>
+       <div class="who">${OUTCOME_LABEL[d.outcome]} · ${STYLE_LABEL[d.style] || d.style}${d.real_reason ? " · real reason: " + REASON_LABEL[d.real_reason] : ""}${d.review_status === "pending" ? " · not reviewed yet" : ""}</div></li>`).join("")}</ol>`;
+  }).join("");
+}
+
 function render(){
   renderTabs();
+  renderWorked();
   const list = $("list");
   const items = filtered();
   list.innerHTML = items.length ? "" : `<div class="empty">Nothing here.</div>`;
@@ -190,6 +225,7 @@ function card(d){
       ${d.code_switch ? "<span>code-switch</span>" : ""}
       ${d.realism ? `<span>rep rated ${d.realism}/5</span>` : ""}
       ${d.audio_path ? "<span>🎙 recording</span>" : ""}
+      ${d.kind === "excuse" && d.real_reason ? `<span>real reason: ${REASON_LABEL[d.real_reason] || d.real_reason}</span>` : ""}
     </div>
     <textarea class="obj" dir="rtl" maxlength="500" aria-label="Objection">${esc(d.text_ar)}</textarea>
     ${d.audio_path ? `<div class="audio-row"><button type="button" class="play">▶ Play the rep's recording</button></div>` : ""}
@@ -197,11 +233,14 @@ function card(d){
       <label class="f">Social Style
         <select class="style">${STYLES.map(s=>`<option value="${s}" ${s===d.style?"selected":""}>${STYLE_LABEL[s]}</option>`).join("")}</select>
       </label>
-      <label class="f">Context
-        <input type="text" class="context" maxlength="120" value="${esc(d.context)}">
+      <label class="f">What the doctor said
+        <select class="kind">${KINDS.map(k=>`<option value="${k}" ${k===(d.kind||"objection")?"selected":""}>${KIND_LABEL[k]}</option>`).join("")}</select>
       </label>
     </div>
-    ${d.rebuttal ? `<div class="repline">Rep's answer: <span class="ar">${esc(d.rebuttal)}</span></div>` : ""}
+    <label class="f">Context
+      <input type="text" class="context" maxlength="120" value="${esc(d.context)}">
+    </label>
+    ${d.rebuttal ? `<div class="repline">Rep's answer: <span class="ar">${esc(d.rebuttal)}</span>${d.outcome ? ` · <b>${OUTCOME_LABEL[d.outcome]}</b>` : ""}</div>` : ""}
     <div class="grid">
       <label class="f">Your realism rating
         <span class="stars">${starsHtml(d.trainer_realism)}</span>
@@ -244,6 +283,8 @@ function card(d){
     const context = el.querySelector(".context").value.trim();
     const note = el.querySelector(".note").value.trim();
     const style = el.querySelector(".style").value;
+    const kind = el.querySelector(".kind").value;
+    if(kind !== (d.kind || "objection")) patch.kind = kind;
     if(text !== d.text_ar) patch.text_ar = text;
     if(context !== d.context) patch.context = context;
     if(note !== (d.trainer_note || "")) patch.trainer_note = note;
@@ -269,7 +310,7 @@ function card(d){
 
 function csvCell(v){ const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; }
 function exportCsv(){
-  const cols = ["review_status","style","text_ar","context","rebuttal","code_switch","realism","trainer_realism","trainer_note","created_at","reviewed_at"];
+  const cols = ["review_status","style","kind","real_reason","text_ar","context","rebuttal","outcome","code_switch","realism","trainer_realism","trainer_note","created_at","reviewed_at"];
   const lines = [cols.concat("has_recording").join(",")].concat(filtered().map(d => cols.map(c => csvCell(d[c])).concat(d.audio_path ? "yes" : "no").join(",")));
   // BOM so Excel opens the Arabic text correctly.
   const blob = new Blob(["﻿" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
@@ -283,6 +324,7 @@ function exportCsv(){
 $("keyForm").addEventListener("submit", e => { e.preventDefault(); const k = $("keyInput").value.trim(); if(k) open(k); });
 $("tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if(b){ statusFilter = b.dataset.status; render(); } });
 $("styleFilter").addEventListener("change", render);
+$("kindFilter").addEventListener("change", render);
 $("search").addEventListener("input", render);
 $("exportBtn").addEventListener("click", exportCsv);
 $("lockBtn").addEventListener("click", () => { storeKey(""); key = ""; docs = []; $("keyInput").value = ""; $("board").hidden = true; $("keyForm").hidden = false; });

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { timingSafeEqual } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { checkRateLimit, clientIp } from '@/lib/rate-limit'
-import { OBJECTION_AUDIO_BUCKET } from '@/lib/objection-board'
+import { OBJECTION_AUDIO_BUCKET, OBJECTION_KINDS } from '@/lib/objection-board'
 
 /**
  * Trainer review for the Iraqi Objection Bank (public/objections-trainer.html).
@@ -15,7 +15,7 @@ import { OBJECTION_AUDIO_BUCKET } from '@/lib/objection-board'
 const STYLES = ['driver', 'expressive', 'amiable', 'analytical', 'unverified'] as const
 const STATUSES = ['pending', 'approved', 'rejected'] as const
 const COLUMNS =
-  'id, style, text_ar, context, rebuttal, code_switch, realism, created_at, review_status, trainer_realism, trainer_note, reviewed_at, audio_path'
+  'id, style, kind, real_reason, outcome, text_ar, context, rebuttal, code_switch, realism, created_at, review_status, trainer_realism, trainer_note, reviewed_at, audio_path'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const LIMITS = { text_ar: 500, context: 120, trainer_note: 300 }
 const MIN_KEY_LENGTH = 16
@@ -76,6 +76,12 @@ export async function POST(request: Request) {
   if ('style' in body) {
     if (!STYLES.includes(body.style as (typeof STYLES)[number])) return json({ error: 'Pick a Social Style.' }, 400)
     patch.style = body.style
+  }
+  if ('kind' in body) {
+    if (!OBJECTION_KINDS.includes(body.kind as (typeof OBJECTION_KINDS)[number])) return json({ error: 'Pick what the doctor said.' }, 400)
+    patch.kind = body.kind
+    // A real reason belongs only to an excuse (table check).
+    if (body.kind !== 'excuse') patch.real_reason = null
   }
   for (const k of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) {
     if (!(k in body)) continue

@@ -83,7 +83,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
 <div class="wrap">
   <a class="brand" href="/objections.html">← Objection Bank</a>
   <h1>Objection Bank Review</h1>
-  <p class="sub">Check each entry before it is used in StyleShift. Fix what the doctor said (objection, excuse, interest sign or comment) if the rep chose wrong. Approve or reject it, fix the Social Style tag or typos, rate how realistic it is, and add a note. Only approved entries may be used in the app.</p>
+  <p class="sub">Check each entry before it is used in StyleShift. Fix what the doctor said (real objection, false objection, interest sign or comment) if the rep chose wrong. Approve or reject it, fix the Social Style tag or typos, rate how realistic it is, and add a note. Only approved entries may be used in the app.</p>
 
   <form class="panel" id="keyForm">
     <label class="f" for="keyInput">Trainer key</label>
@@ -106,7 +106,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
         </select>
  <select id="kindFilter" aria-label="Filter by what the doctor said">
           <option value="">Everything</option>
-          <option value="objection">Real objections</option><option value="excuse">Excuses</option>
+          <option value="objection">Real objections</option><option value="excuse">False objections</option>
           <option value="interest">Interest signs</option><option value="comment">Comments</option>
         </select>
         <input type="search" id="search" placeholder="Search text" aria-label="Search">
@@ -130,7 +130,7 @@ const STYLES = ["driver","expressive","amiable","analytical","unverified"];
 const STYLE_LABEL = {driver:"Driver",expressive:"Expressive",amiable:"Amiable",analytical:"Analytical",unverified:"Unverified"};
 const STATUS_LABEL = {pending:"To review",approved:"Approved",rejected:"Rejected"};
 const KINDS = ["objection","excuse","interest","comment"];
-const KIND_LABEL = {objection:"Real objection",excuse:"Excuse (not the real reason)",interest:"Interest sign",comment:"Comment"};
+const KIND_LABEL = {objection:"Real objection",excuse:"False objection (not the real reason)",interest:"Interest sign",comment:"Comment"};
 const REASON_LABEL = {price:"Price",no_time:"No time",other_company:"Uses another company",no_trust:"Doesn't trust it",not_sure:"Not sure"};
 const OUTCOME_LABEL = {yes:"Worked",a_little:"Worked a little",no:"Did not work"};
 const $ = id => document.getElementById(id);

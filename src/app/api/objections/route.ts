@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { checkRateLimit, clientIp } from '@/lib/rate-limit'
-import { OBJECTION_ID_RE as UUID_RE, ownerHash } from '@/lib/objection-board'
+import { OBJECTION_ID_RE as UUID_RE, OBJECTION_KINDS, OUTCOMES, REAL_REASONS, ownerHash } from '@/lib/objection-board'
 
 /**
  * Iraqi Objection Bank (public/objections.html). Open without a StyleShift account:
@@ -11,13 +11,19 @@ import { OBJECTION_ID_RE as UUID_RE, ownerHash } from '@/lib/objection-board'
  */
 
 const STYLES = ['driver', 'expressive', 'amiable', 'analytical', 'unverified'] as const
-const COLUMNS = 'id, style, text_ar, context, rebuttal, code_switch, realism, created_at'
+const COLUMNS = 'id, style, kind, real_reason, outcome, text_ar, context, rebuttal, code_switch, realism, created_at'
 const LIMITS = { text_ar: 500, context: 120, rebuttal: 300 }
 
 const json = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+
+/** A value from a fixed list; undefined when not given, false when given but unknown. */
+function pickFrom<T extends string>(list: readonly T[], v: unknown): T | undefined | false {
+  if (v === undefined || v === null || v === '') return undefined
+  return list.includes(v as T) ? (v as T) : false
+}
 
 export async function GET(request: Request) {
   const owner = ownerHash(request)
@@ -51,11 +57,23 @@ export async function POST(request: Request) {
   if (body.action === 'add') {
     const style = body.style as (typeof STYLES)[number]
     if (!STYLES.includes(style)) return json({ error: 'Pick a Social Style.' }, 400)
+    // An older page sends no kind: it only collected objections.
+    const kind = pickFrom(OBJECTION_KINDS, body.kind)
+    if (kind === false) return json({ error: 'Pick what the doctor said.' }, 400)
+    const realReason = pickFrom(REAL_REASONS, body.realReason)
+    if (realReason === false) return json({ error: 'Unknown reason.' }, 400)
+    const outcome = pickFrom(OUTCOMES, body.outcome)
+    if (outcome === false) return json({ error: 'Unknown result.' }, 400)
+    const rebuttal = text(body.rebuttal)
     const row = {
       style,
+      kind: kind ?? 'objection',
+      // A real reason belongs only to an excuse, and a result only to a reply.
+      real_reason: kind === 'excuse' ? (realReason ?? null) : null,
+      outcome: rebuttal ? (outcome ?? null) : null,
       text_ar: text(body.text_ar),
       context: text(body.context),
-      rebuttal: text(body.rebuttal),
+      rebuttal,
       code_switch: body.codeSwitch === true,
       owner_hash: owner,
     }

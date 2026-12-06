@@ -110,6 +110,16 @@ button.submit:disabled{opacity:.5;cursor:default}
 .badge{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 6px;border-radius:5px}
 .badge.example{background:transparent;border:1px dashed var(--ink-soft);color:var(--ink-soft)}
 .badge.switch{background:var(--analytical-soft);color:var(--analytical)}
+.badge.kind{background:var(--line);color:var(--ink)}
+.badge.res-yes{background:var(--amiable-soft);color:var(--amiable)}
+.badge.res-a_little{background:var(--expressive-soft);color:var(--ink)}
+.badge.res-no{background:var(--driver-soft);color:var(--driver)}
+.choice-label{display:block;margin-bottom:6px;font-size:.8rem;font-weight:600;color:var(--ink)}
+.choice-label .ar,.choice .ar{font-family:'Tajawal',sans-serif;font-weight:500;color:var(--ink-soft)}
+.choice-row{display:flex;flex-wrap:wrap;gap:8px}
+.choice{border:1.5px solid var(--line);background:transparent;color:var(--ink);padding:7px 12px;border-radius:999px;font:inherit;font-size:.85rem;cursor:pointer;display:inline-flex;gap:6px;align-items:baseline}
+.choice[data-active="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.choice[data-active="true"] .ar{color:var(--paper)}
 .rebuttal{font-size:.82rem;color:var(--ink-soft);border-top:1px dashed var(--line);padding-top:7px;font-style:italic}
 .rebuttal b{font-style:normal;color:var(--ink)}
 .stars{display:flex;gap:2px}
@@ -139,7 +149,7 @@ button.mic[data-state="working"]{opacity:.6;cursor:default}
   <header class="page">
     <a class="brand" href="/">StyleShift</a>
     <h1>Iraqi Objection Bank</h1>
-    <p class="sub">Live capture for the Social Style workshop. Write down real objections in Iraqi dialect, tag the style that raised them, note what worked back. Other reps don't see your entries; only you (on this phone or browser) and the workshop trainer do.</p>
+    <p class="sub">Private clinic visits. Use it in the Social Style workshop and after it. Write down what the doctor said in Iraqi dialect: real objections, excuses, interest signs and comments. Then tag the style and note what you said back. Other reps don't see your entries; only you (on this phone or browser) and the workshop trainer do.</p>
     <div class="status-line"><span class="dot off" id="statusDot"></span><span id="statusText">Connecting…</span></div>
   </header>
 
@@ -156,8 +166,29 @@ button.mic[data-state="working"]{opacity:.6;cursor:default}
       </div>
     </div>
 
+    <div>
+      <span class="choice-label">What did the doctor say? <span class="ar">شنو گال الدكتور؟</span></span>
+      <div class="choice-row" id="kindRow">
+        <button type="button" class="choice" data-kind="objection">Real objection <span class="ar">اعتراض حقيقي</span></button>
+        <button type="button" class="choice" data-kind="excuse">Excuse (not the real reason) <span class="ar">عذر</span></button>
+        <button type="button" class="choice" data-kind="interest">Interest sign <span class="ar">علامة اهتمام</span></button>
+        <button type="button" class="choice" data-kind="comment">Comment <span class="ar">تعليق</span></button>
+      </div>
+    </div>
+
+    <div id="reasonBlock" hidden>
+      <span class="choice-label">What was the real reason? (optional) <span class="ar">شنو السبب الحقيقي؟</span></span>
+      <div class="choice-row" id="reasonRow">
+        <button type="button" class="choice" data-reason="price">Price <span class="ar">السعر</span></button>
+        <button type="button" class="choice" data-reason="no_time">No time <span class="ar">ما عنده وقت</span></button>
+        <button type="button" class="choice" data-reason="other_company">Uses another company <span class="ar">يتعامل ويه شركة ثانية</span></button>
+        <button type="button" class="choice" data-reason="no_trust">Doesn't trust it <span class="ar">ما يثق بيه</span></button>
+        <button type="button" class="choice" data-reason="not_sure">Not sure <span class="ar">مو متأكد</span></button>
+      </div>
+    </div>
+
     <label class="field">
-      Objection — as said, Iraqi dialect
+      What the doctor said, in his own words (Iraqi dialect)
       <textarea class="ar" id="objText" maxlength="500" placeholder="مثلاً: هذا الدواء غالي وما راح يوصينا بيه المدير..." dir="rtl"></textarea>
     </label>
     <div class="voice-row" id="voiceRow" hidden>
@@ -179,9 +210,18 @@ button.mic[data-state="working"]{opacity:.6;cursor:default}
         <input type="text" id="context" maxlength="120" placeholder="e.g. cardiology, price objection">
       </label>
       <label class="field">
-        What you said that worked (optional)
+        What you said back (optional)
         <input type="text" id="rebuttal" maxlength="300" placeholder="Short line, any language">
       </label>
+    </div>
+
+    <div id="outcomeBlock" hidden>
+      <span class="choice-label">Did it work? (optional) <span class="ar">نفع الرد؟</span></span>
+      <div class="choice-row" id="outcomeRow">
+        <button type="button" class="choice" data-outcome="yes">Yes <span class="ar">إي</span></button>
+        <button type="button" class="choice" data-outcome="a_little">A little <span class="ar">شوية</span></button>
+        <button type="button" class="choice" data-outcome="no">No <span class="ar">لا</span></button>
+      </div>
     </div>
 
     <div class="row-end">
@@ -209,6 +249,10 @@ const API = "/api/objections";
 const KEY_STORE = "objection-bank-key";
 
 let selectedStyle = null;
+let selectedKind = null, selectedReason = null, selectedOutcome = null;
+const KIND_LABEL = {objection:"Real objection", excuse:"Excuse", interest:"Interest sign", comment:"Comment"};
+const REASON_LABEL = {price:"price", no_time:"no time", other_company:"uses another company", no_trust:"doesn't trust it", not_sure:"not sure"};
+const OUTCOME_LABEL = {yes:"Worked", a_little:"Worked a little", no:"Did not work"};
 let liveDocs = [];
 const $ = id => document.getElementById(id);
 
@@ -231,6 +275,35 @@ $("stylesRow").addEventListener("click", e=>{
   const btn = e.target.closest(".style-pill");
   if(btn) setActivePill(btn.dataset.style);
 });
+
+/** Marks the chosen tap in a row; the same tap again clears it (only for optional rows). */
+function markChoice(rowId, attr, value){
+  document.querySelectorAll(`#${rowId} .choice`).forEach(b=>{ b.dataset.active = (b.dataset[attr] === value) ? "true" : "false"; });
+}
+function setKind(kind){
+  selectedKind = kind;
+  if(kind) $("formErr").textContent = "";
+  markChoice("kindRow", "kind", kind);
+  $("reasonBlock").hidden = kind !== "excuse";
+  if(kind !== "excuse"){ selectedReason = null; markChoice("reasonRow", "reason", null); }
+}
+function setOutcomeVisible(){
+  const show = $("rebuttal").value.trim() !== "";
+  $("outcomeBlock").hidden = !show;
+  if(!show){ selectedOutcome = null; markChoice("outcomeRow", "outcome", null); }
+}
+$("kindRow").addEventListener("click", e=>{ const b = e.target.closest(".choice"); if(b) setKind(b.dataset.kind); });
+$("reasonRow").addEventListener("click", e=>{
+  const b = e.target.closest(".choice"); if(!b) return;
+  selectedReason = selectedReason === b.dataset.reason ? null : b.dataset.reason;
+  markChoice("reasonRow", "reason", selectedReason);
+});
+$("outcomeRow").addEventListener("click", e=>{
+  const b = e.target.closest(".choice"); if(!b) return;
+  selectedOutcome = selectedOutcome === b.dataset.outcome ? null : b.dataset.outcome;
+  markChoice("outcomeRow", "outcome", selectedOutcome);
+});
+$("rebuttal").addEventListener("input", setOutcomeVisible);
 
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -269,11 +342,13 @@ function makeCard(d){
     <div class="obj-text">${escapeHtml(d.text_ar||"")}</div>
     <div class="meta-line">
       ${d.isExample ? '<span class="badge example">example</span>' : ""}
+      ${!d.isExample && d.kind ? `<span class="badge kind">${KIND_LABEL[d.kind] || ""}${d.kind === "excuse" && d.real_reason ? " · " + REASON_LABEL[d.real_reason] : ""}</span>` : ""}
+      ${d.outcome ? `<span class="badge res-${d.outcome}">${OUTCOME_LABEL[d.outcome]}</span>` : ""}
       ${d.code_switch ? '<span class="badge switch">code-switch</span>' : ""}
       ${d.context ? `<span>${escapeHtml(d.context)}</span>` : ""}
       <span class="stars" title="realism">${stars}</span>
     </div>
-    ${d.rebuttal ? `<div class="rebuttal"><b>Worked:</b> ${escapeHtml(d.rebuttal)}</div>` : ""}`;
+    ${d.rebuttal ? `<div class="rebuttal"><b>Reply:</b> ${escapeHtml(d.rebuttal)}</div>` : ""}`;
   if(canRate){
     card.querySelectorAll(".star").forEach(s=>s.addEventListener("click", async ()=>{
       const res = await send({action:"rate", id:d.id, realism:Number(s.dataset.n)});
@@ -315,13 +390,15 @@ $("addForm").addEventListener("submit", async e=>{
   const errEl = $("formErr");
   errEl.textContent = "";
   if(!selectedStyle){ errEl.textContent = "Pick a Social Style first."; return; }
+  if(!selectedKind){ errEl.textContent = "Pick what the doctor said: objection, excuse, interest sign or comment."; return; }
   const text_ar = $("objText").value.trim();
-  if(!text_ar){ errEl.textContent = "Write the objection."; return; }
+  if(!text_ar){ errEl.textContent = "Write what the doctor said."; return; }
   const btn = $("submitBtn");
   btn.disabled = true;
   const res = await send({
     action:"add", style:selectedStyle, text_ar,
-    context:$("context").value.trim(), rebuttal:$("rebuttal").value.trim(), codeSwitch:$("codeSwitch").checked
+    context:$("context").value.trim(), rebuttal:$("rebuttal").value.trim(), codeSwitch:$("codeSwitch").checked,
+    kind:selectedKind, realReason:selectedReason, outcome:selectedOutcome
   });
   btn.disabled = false;
   if(!res.ok) return;
@@ -331,6 +408,8 @@ $("addForm").addEventListener("submit", async e=>{
   if(keep) saveRecording(res.json.objection.id, keep);
   $("objText").value = ""; $("context").value = ""; $("rebuttal").value = ""; $("codeSwitch").checked = false;
   setActivePill(null);
+  setKind(null);
+  setOutcomeVisible();
   forgetRecording();
   setMic("idle", "Record instead", "Say it as the doctor said it, in the doctor's tone. We turn it into text.");
 });

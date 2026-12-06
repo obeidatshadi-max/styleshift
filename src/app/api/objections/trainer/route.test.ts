@@ -42,7 +42,8 @@ function fakeDb() {
 
 const KEY = 'trainer-secret-key-0123456789'
 const row = (extra: Row = {}): Row => ({
-  id: randomUUID(), style: 'driver', text_ar: 'غالي', context: '', rebuttal: 'رد', code_switch: false, realism: 0,
+  id: randomUUID(), style: 'driver', kind: 'objection', real_reason: null, outcome: null,
+  text_ar: 'غالي', context: '', rebuttal: 'رد', code_switch: false, realism: 0,
   created_at: new Date().toISOString(), owner_hash: 'secret-owner-hash', review_status: 'pending',
   trainer_realism: null, trainer_note: '', reviewed_at: null, audio_path: '', ...extra,
 })
@@ -110,6 +111,27 @@ describe('/api/objections/trainer', () => {
       review_status: 'approved', style: 'analytical', text_ar: 'وين الدراسة؟', trainer_realism: 4, trainer_note: 'good',
     })
     expect(r.reviewed_at).toBeTruthy()
+  })
+
+  it('returns kind, real reason and outcome', async () => {
+    rows.push(row({ kind: 'excuse', real_reason: 'price', outcome: 'yes' }))
+    expect((await get()).json.objections[0]).toMatchObject({ kind: 'excuse', real_reason: 'price', outcome: 'yes' })
+  })
+
+  it('changes the kind, and clears the real reason when it is no longer an excuse', async () => {
+    const r = row({ kind: 'excuse', real_reason: 'no_time' })
+    rows.push(r)
+    expect((await review({ id: r.id, kind: 'excuse' })).json.objection).toMatchObject({ kind: 'excuse', real_reason: 'no_time' })
+    const { status, json } = await review({ id: r.id, kind: 'interest' })
+    expect(status).toBe(200)
+    expect(json.objection).toMatchObject({ kind: 'interest', real_reason: null })
+  })
+
+  it('refuses an unknown kind', async () => {
+    const r = row()
+    rows.push(r)
+    expect((await review({ id: r.id, kind: 'brushoff' })).status).toBe(400)
+    expect(r.kind).toBe('objection')
   })
 
   it('can clear the realism rating', async () => {

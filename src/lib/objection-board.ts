@@ -33,3 +33,12 @@ export function audioExtension(type: string): 'mp4' | 'ogg' | 'wav' | 'webm' {
   if (type.includes('wav')) return 'wav'
   return 'webm'
 }
+
+/** What the doctor said (migration 20261206120000). Old pages send no kind: it is saved as 'objection'. */
+export const OBJECTION_KINDS = ['objection', 'excuse', 'interest', 'comment'] as const
+/** For an excuse only: what the rep thinks was really behind it. */
+export const REAL_REASONS = ['price', 'no_time', 'other_company', 'no_trust', 'not_sure'] as const
+/** Did the rep's reply work. Saved only when there is a reply. */
+export const OUTCOMES = ['yes', 'a_little', 'no'] as const
+
+export type ObjectionKind = (typeof OBJECTION_KINDS)[number]

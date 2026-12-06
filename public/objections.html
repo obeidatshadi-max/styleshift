@@ -149,7 +149,7 @@ button.mic[data-state="working"]{opacity:.6;cursor:default}
   <header class="page">
     <a class="brand" href="/">StyleShift</a>
     <h1>Iraqi Objection Bank</h1>
-    <p class="sub">Private clinic visits. Use it in the Social Style workshop and after it. Write down what the doctor said in Iraqi dialect: real objections, excuses, interest signs and comments. Then tag the style and note what you said back. Other reps don't see your entries; only you (on this phone or browser) and the workshop trainer do.</p>
+    <p class="sub">Private clinic visits. Use it in the Social Style workshop and after it. Write down what the doctor said in Iraqi dialect: real objections, false objections, interest signs and comments. Then tag the style and note what you said back. Other reps don't see your entries; only you (on this phone or browser) and the workshop trainer do.</p>
     <div class="status-line"><span class="dot off" id="statusDot"></span><span id="statusText">Connecting…</span></div>
   </header>
 
@@ -170,7 +170,7 @@ button.mic[data-state="working"]{opacity:.6;cursor:default}
       <span class="choice-label">What did the doctor say? <span class="ar">شنو گال الدكتور؟</span></span>
       <div class="choice-row" id="kindRow">
         <button type="button" class="choice" data-kind="objection">Real objection <span class="ar">اعتراض حقيقي</span></button>
-        <button type="button" class="choice" data-kind="excuse">Excuse (not the real reason) <span class="ar">عذر</span></button>
+        <button type="button" class="choice" data-kind="excuse">False objection (not the real reason) <span class="ar">اعتراض غير حقيقي</span></button>
         <button type="button" class="choice" data-kind="interest">Interest sign <span class="ar">علامة اهتمام</span></button>
         <button type="button" class="choice" data-kind="comment">Comment <span class="ar">تعليق</span></button>
       </div>
@@ -250,7 +250,7 @@ const KEY_STORE = "objection-bank-key";
 
 let selectedStyle = null;
 let selectedKind = null, selectedReason = null, selectedOutcome = null;
-const KIND_LABEL = {objection:"Real objection", excuse:"Excuse", interest:"Interest sign", comment:"Comment"};
+const KIND_LABEL = {objection:"Real objection", excuse:"False objection", interest:"Interest sign", comment:"Comment"};
 const REASON_LABEL = {price:"price", no_time:"no time", other_company:"uses another company", no_trust:"doesn't trust it", not_sure:"not sure"};
 const OUTCOME_LABEL = {yes:"Worked", a_little:"Worked a little", no:"Did not work"};
 let liveDocs = [];
@@ -390,7 +390,7 @@ $("addForm").addEventListener("submit", async e=>{
   const errEl = $("formErr");
   errEl.textContent = "";
   if(!selectedStyle){ errEl.textContent = "Pick a Social Style first."; return; }
-  if(!selectedKind){ errEl.textContent = "Pick what the doctor said: objection, excuse, interest sign or comment."; return; }
+  if(!selectedKind){ errEl.textContent = "Pick what the doctor said: real objection, false objection, interest sign or comment."; return; }
   const text_ar = $("objText").value.trim();
   if(!text_ar){ errEl.textContent = "Write what the doctor said."; return; }
   const btn = $("submitBtn");

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { checkRateLimit, clientIp } from '@/lib/rate-limit'
-import { OBJECTION_ID_RE as UUID_RE, OBJECTION_KINDS, OUTCOMES, REAL_REASONS, ownerHash } from '@/lib/objection-board'
+import { OBJECTION_ID_RE as UUID_RE, OBJECTION_KINDS, OUTCOMES, REAL_REASONS, MAX_PRODUCT_LENGTH, cleanProduct, ownerHash } from '@/lib/objection-board'
 
 /**
  * Iraqi Objection Bank (public/objections.html). Open without a StyleShift account:
@@ -11,7 +11,7 @@ import { OBJECTION_ID_RE as UUID_RE, OBJECTION_KINDS, OUTCOMES, REAL_REASONS, ow
  */
 
 const STYLES = ['driver', 'expressive', 'amiable', 'analytical', 'unverified'] as const
-const COLUMNS = 'id, style, kind, real_reason, outcome, text_ar, context, rebuttal, code_switch, realism, created_at'
+const COLUMNS = 'id, product, style, kind, real_reason, outcome, text_ar, context, rebuttal, code_switch, realism, created_at'
 const LIMITS = { text_ar: 500, context: 120, rebuttal: 300 }
 
 const json = (body: unknown, status = 200) =>
@@ -65,7 +65,11 @@ export async function POST(request: Request) {
     const outcome = pickFrom(OUTCOMES, body.outcome)
     if (outcome === false) return json({ error: 'Unknown result.' }, 400)
     const rebuttal = text(body.rebuttal)
+    const product = cleanProduct(body.product)
+    if (product.length > MAX_PRODUCT_LENGTH) return json({ error: `Product name too long (max ${MAX_PRODUCT_LENGTH} characters).` }, 400)
     const row = {
+      // An older page sends no product: it is saved empty.
+      product,
       style,
       kind: kind ?? 'objection',
       // A real reason belongs only to an excuse, and a result only to a reply.

@@ -113,6 +113,23 @@ describe('/api/objections/trainer', () => {
     expect(r.reviewed_at).toBeTruthy()
   })
 
+  it('returns the product and lets the trainer fix it', async () => {
+    const r = row({ product: 'concor' })
+    rows.push(r)
+    expect((await get()).json.objections[0].product).toBe('concor')
+    const { status, json } = await review({ id: r.id, product: '  Concor  Cor ' })
+    expect(status).toBe(200)
+    expect(json.objection.product).toBe('Concor Cor')
+  })
+
+  it('refuses a product that is too long or not text, without saving', async () => {
+    const r = row({ product: 'Concor' })
+    rows.push(r)
+    expect((await review({ id: r.id, product: 'x'.repeat(81) })).status).toBe(400)
+    expect((await review({ id: r.id, product: 5 })).status).toBe(400)
+    expect(r.product).toBe('Concor')
+  })
+
   it('returns kind, real reason and outcome', async () => {
     rows.push(row({ kind: 'excuse', real_reason: 'price', outcome: 'yes' }))
     expect((await get()).json.objections[0]).toMatchObject({ kind: 'excuse', real_reason: 'price', outcome: 'yes' })

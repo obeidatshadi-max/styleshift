@@ -72,6 +72,17 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
 .empty{color:var(--ink-soft);font-size:.9rem;padding:12px 2px}
 .audio-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .audio-row audio{width:100%;max-width:360px;height:36px}
+.matrix summary{cursor:pointer;font-weight:600}
+.hint-line{font-size:.78rem;color:var(--ink-soft);margin:8px 0}
+.matrix-scroll{overflow-x:auto}
+.matrix table{border-collapse:collapse;width:100%;min-width:560px;font-size:.85rem}
+.matrix th,.matrix td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:center}
+.matrix th:first-child,.matrix td:first-child{text-align:start}
+.matrix thead th{font-size:.75rem;color:var(--ink-soft);font-weight:600}
+.matrix td button{border:none;padding:2px 8px;font-variant-numeric:tabular-nums}
+.matrix td button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.matrix .zero{color:var(--line)}
+.matrix .none{font-style:italic;color:var(--ink-soft)}
 .worked summary{cursor:pointer;font-weight:600}
 .worked h3{font-size:.9rem;margin:14px 0 6px}
 .worked ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:.85rem}
@@ -83,7 +94,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
 <div class="wrap">
   <a class="brand" href="/objections.html">← Objection Bank</a>
   <h1>Objection Bank Review</h1>
-  <p class="sub">Check each entry before it is used in StyleShift. Fix what the doctor said (real objection, false objection, interest sign or comment) if the rep chose wrong. Approve or reject it, fix the Social Style tag or typos, rate how realistic it is, and add a note. Only approved entries may be used in the app.</p>
+  <p class="sub">See which objections each product gets, by Social Style, in the table below. Check each entry before it is used in StyleShift. Fix what the doctor said (real objection, false objection, interest sign or comment) if the rep chose wrong. Approve or reject it, fix the Social Style tag or typos, rate how realistic it is, and add a note. Only approved entries may be used in the app.</p>
 
   <form class="panel" id="keyForm">
     <label class="f" for="keyInput">Trainer key</label>
@@ -98,6 +109,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
     <div class="panel toolbar">
       <div class="counts" id="tabs" role="group" aria-label="Filter by review status"></div>
       <div class="row">
+        <select id="productFilter" aria-label="Filter by product"><option value="">All products</option></select>
         <select id="styleFilter" aria-label="Filter by Social Style">
           <option value="">All styles</option>
           <option value="driver">Driver</option><option value="expressive">Expressive</option>
@@ -114,6 +126,11 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
         <button type="button" id="lockBtn">Lock</button>
       </div>
     </div>
+    <details class="panel matrix" id="matrix" open>
+      <summary>By product and Social Style</summary>
+      <p class="hint-line">Counts follow the status tab and the "what the doctor said" filter. Tap a number to see those entries.</p>
+      <div class="matrix-scroll" id="matrixBody"></div>
+    </details>
     <details class="panel worked" id="worked">
       <summary>Replies that worked</summary>
       <div id="workedBody"></div>
@@ -168,14 +185,70 @@ async function open(k){
   render();
 }
 
-function filtered(){
-  const style = $("styleFilter").value;
-  const q = $("search").value.trim().toLowerCase();
+/** Product grouping key: reps type names by hand, so case and spacing are ignored. "" = no product (older entries). */
+const NO_PRODUCT = "-";
+function productKey(d){ return (d.product || "").trim().replace(/\s+/g, " ").toLowerCase() || NO_PRODUCT; }
+
+/** Entries that pass the status tab and the "what the doctor said" filter (the table counts these). */
+function baseFiltered(){
   return docs.filter(d =>
     (!statusFilter || d.review_status === statusFilter) &&
+    (!$("kindFilter").value || (d.kind || "objection") === $("kindFilter").value));
+}
+
+function filtered(){
+  const style = $("styleFilter").value;
+  const product = $("productFilter").value;
+  const q = $("search").value.trim().toLowerCase();
+  return baseFiltered().filter(d =>
     (!style || d.style === style) &&
-    (!$("kindFilter").value || (d.kind || "objection") === $("kindFilter").value) &&
-    (!q || [d.text_ar,d.context,d.rebuttal,d.trainer_note].join(" ").toLowerCase().includes(q)));
+    (!product || productKey(d) === product) &&
+    (!q || [d.product,d.text_ar,d.context,d.rebuttal,d.trainer_note].join(" ").toLowerCase().includes(q)));
+}
+
+/** Products across all entries, most entries first; the label is the spelling used most. */
+function products(list){
+  const groups = new Map();
+  list.forEach(d => {
+    const k = productKey(d);
+    const g = groups.get(k) || {key:k, n:0, spellings:new Map()};
+    g.n++;
+    const name = (d.product || "").trim().replace(/\s+/g, " ");
+    if(name) g.spellings.set(name, (g.spellings.get(name) || 0) + 1);
+    groups.set(k, g);
+  });
+  return [...groups.values()].map(g => ({
+    key:g.key, n:g.n,
+    label: g.key === NO_PRODUCT ? "(no product)" : [...g.spellings.entries()].sort((a,b) => b[1]-a[1])[0][0]
+  })).sort((a,b) => (a.key === NO_PRODUCT) - (b.key === NO_PRODUCT) || b.n - a.n || a.label.localeCompare(b.label));
+}
+
+function renderProductFilter(){
+  const sel = $("productFilter");
+  const current = sel.value;
+  const all = products(docs);
+  sel.innerHTML = `<option value="">All products</option>` +
+    all.map(p => `<option value="${esc(p.key)}">${esc(p.label)} (${p.n})</option>`).join("");
+  sel.value = all.some(p => p.key === current) ? current : "";
+}
+
+/** Product rows × Social Style columns. Each number sets the product and style filters. */
+function renderMatrix(){
+  const list = baseFiltered();
+  const rows = products(list);
+  if(!rows.length){ $("matrixBody").innerHTML = `<div class="empty">Nothing here.</div>`; return; }
+  const curP = $("productFilter").value, curS = $("styleFilter").value;
+  const cell = (p, s, n) => n
+    ? `<button type="button" data-p="${esc(p)}" data-s="${s}" aria-pressed="${curP === p && curS === s}">${n}</button>`
+    : `<span class="zero">0</span>`;
+  const head = `<thead><tr><th>Product</th>${STYLES.map(s => `<th>${STYLE_LABEL[s]}</th>`).join("")}<th>Total</th></tr></thead>`;
+  const body = rows.map(p => {
+    const mine = list.filter(d => productKey(d) === p.key);
+    return `<tr><td class="${p.key === NO_PRODUCT ? "none" : ""}">${esc(p.label)}</td>${
+      STYLES.map(s => `<td>${cell(p.key, s, mine.filter(d => d.style === s).length)}</td>`).join("")
+    }<td>${cell(p.key, "", mine.length)}</td></tr>`;
+  }).join("");
+  $("matrixBody").innerHTML = `<table>${head}<tbody>${body}</tbody></table>`;
 }
 
 function renderTabs(){
@@ -203,6 +276,8 @@ function renderWorked(){
 
 function render(){
   renderTabs();
+  renderProductFilter();
+  renderMatrix();
   renderWorked();
   const list = $("list");
   const items = filtered();
@@ -229,6 +304,9 @@ function card(d){
     </div>
     <textarea class="obj" dir="rtl" maxlength="500" aria-label="Objection">${esc(d.text_ar)}</textarea>
     ${d.audio_path ? `<div class="audio-row"><button type="button" class="play">▶ Play the rep's recording</button></div>` : ""}
+    <label class="f">Product
+      <input type="text" class="product" maxlength="80" value="${esc(d.product)}" placeholder="Product name, or General">
+    </label>
     <div class="grid">
       <label class="f">Social Style
         <select class="style">${STYLES.map(s=>`<option value="${s}" ${s===d.style?"selected":""}>${STYLE_LABEL[s]}</option>`).join("")}</select>
@@ -284,6 +362,8 @@ function card(d){
     const note = el.querySelector(".note").value.trim();
     const style = el.querySelector(".style").value;
     const kind = el.querySelector(".kind").value;
+    const product = el.querySelector(".product").value.trim().replace(/\s+/g, " ");
+    if(product !== (d.product || "")) patch.product = product;
     if(kind !== (d.kind || "objection")) patch.kind = kind;
     if(text !== d.text_ar) patch.text_ar = text;
     if(context !== d.context) patch.context = context;
@@ -310,7 +390,7 @@ function card(d){
 
 function csvCell(v){ const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; }
 function exportCsv(){
-  const cols = ["review_status","style","kind","real_reason","text_ar","context","rebuttal","outcome","code_switch","realism","trainer_realism","trainer_note","created_at","reviewed_at"];
+  const cols = ["review_status","product","style","kind","real_reason","text_ar","context","rebuttal","outcome","code_switch","realism","trainer_realism","trainer_note","created_at","reviewed_at"];
   const lines = [cols.concat("has_recording").join(",")].concat(filtered().map(d => cols.map(c => csvCell(d[c])).concat(d.audio_path ? "yes" : "no").join(",")));
   // BOM so Excel opens the Arabic text correctly.
   const blob = new Blob(["﻿" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
@@ -324,6 +404,17 @@ function exportCsv(){
 $("keyForm").addEventListener("submit", e => { e.preventDefault(); const k = $("keyInput").value.trim(); if(k) open(k); });
 $("tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if(b){ statusFilter = b.dataset.status; render(); } });
 $("styleFilter").addEventListener("change", render);
+$("productFilter").addEventListener("change", render);
+$("matrixBody").addEventListener("click", e => {
+  const b = e.target.closest("button[data-p]");
+  if(!b) return;
+  const same = $("productFilter").value === b.dataset.p && $("styleFilter").value === b.dataset.s;
+  // Tapping the chosen number again clears both filters.
+  $("productFilter").value = same ? "" : b.dataset.p;
+  $("styleFilter").value = same ? "" : b.dataset.s;
+  render();
+  if(!same) $("list").scrollIntoView({behavior:"smooth", block:"start"});
+});
 $("kindFilter").addEventListener("change", render);
 $("search").addEventListener("input", render);
 $("exportBtn").addEventListener("click", exportCsv);

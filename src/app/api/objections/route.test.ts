@@ -74,6 +74,29 @@ beforeEach(() => {
   vi.mocked(checkRateLimit).mockResolvedValue(true)
 })
 
+describe('/api/objections product', () => {
+  it('saves the product, trimmed with inner spaces collapsed, and returns it', async () => {
+    const { status, json } = await add({ product: '  Concor   Cor ' })
+    expect(status).toBe(200)
+    expect(json.objection.product).toBe('Concor Cor')
+    expect(rows[0].product).toBe('Concor Cor')
+    expect((await list(ALICE)).json.objections[0].product).toBe('Concor Cor')
+  })
+  it('saves an empty product when an older page sends none', async () => {
+    await add()
+    expect(rows[0].product).toBe('')
+  })
+  it('refuses a product name over 80 characters without saving', async () => {
+    const { status } = await add({ product: 'x'.repeat(81) })
+    expect(status).toBe(400)
+    expect(rows).toHaveLength(0)
+  })
+  it('ignores a product that is not text', async () => {
+    await add({ product: 42 })
+    expect(rows[0].product).toBe('')
+  })
+})
+
 describe('/api/objections', () => {
   it('shows each browser only its own entries, newest first', async () => {
     await add({ text_ar: 'أول' })

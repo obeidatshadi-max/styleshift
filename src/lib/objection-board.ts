@@ -42,3 +42,11 @@ export const REAL_REASONS = ['price', 'no_time', 'other_company', 'no_trust', 'n
 export const OUTCOMES = ['yes', 'a_little', 'no'] as const
 
 export type ObjectionKind = (typeof OBJECTION_KINDS)[number]
+
+/** Longest product name (migration 20261207120000). */
+export const MAX_PRODUCT_LENGTH = 80
+
+/** A product name as stored: trimmed, inner spaces collapsed. Empty when not given. */
+export function cleanProduct(v: unknown): string {
+  return typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : ''
+}

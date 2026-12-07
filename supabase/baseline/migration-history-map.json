@@ -279,8 +279,12 @@
       "note": "lets workshop_objections.style be 'unverified' (rep not sure of the style); waiting for the owner to run it in the SQL editor. Until then adding an Unverified objection fails with a save error."
     },
     "20261206120000_workshop_objections_kind.sql": {
+      "status": "unrecorded",
+      "note": "adds workshop_objections.kind, real_reason and outcome; applied by the owner in the SQL editor on 2026-12-06 (live GET /api/objections selects these columns with 200). Snapshot not re-captured yet."
+    },
+    "20261207120000_workshop_objections_product.sql": {
       "status": "not-applied",
-      "note": "adds workshop_objections.kind, real_reason and outcome (what the doctor said, and whether the reply worked); waiting for the owner to run it in the SQL editor. The pages and routes read these columns, so run it before merging."
+      "note": "adds workshop_objections.product (the product the doctor talked about, for the trainer's product x Social Style view); waiting for the owner to run it in the SQL editor. The routes select this column, so run it before merging."
     },
     "20261205120000_key_message_attempt_spoken.sql": {
       "status": "unrecorded",

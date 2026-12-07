@@ -141,6 +141,9 @@ button.mic[data-state="working"]{opacity:.6;cursor:default}
 .voice-status{font-size:.78rem;color:var(--ink-soft)}
 .keep-audio{display:flex;align-items:flex-start;gap:8px;font-size:.82rem;color:var(--ink);background:var(--paper);border:1px dashed var(--line);border-radius:9px;padding:9px 11px;line-height:1.45}
 .keep-audio input{margin-top:3px;flex:none}
+.product-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:4px}
+.product-row input{flex:1;min-width:200px}
+.badge.product{background:var(--ink);color:var(--paper);text-transform:none;letter-spacing:0}
 .keep-audio .ar{display:block;direction:rtl;text-align:right;font-family:'Tajawal',sans-serif;color:var(--ink-soft)}
 </style>
 </head>
@@ -149,11 +152,21 @@ button.mic[data-state="working"]{opacity:.6;cursor:default}
   <header class="page">
     <a class="brand" href="/">StyleShift</a>
     <h1>Iraqi Objection Bank</h1>
-    <p class="sub">Private clinic visits. Use it in the Social Style workshop and after it. Write down what the doctor said in Iraqi dialect: real objections, false objections, interest signs and comments. Then tag the style and note what you said back. Other reps don't see your entries; only you (on this phone or browser) and the workshop trainer do.</p>
+    <p class="sub">Private clinic visits. Use it in the Social Style workshop and after it. Start with the product, then write down what the doctor said in Iraqi dialect: real objections, false objections, interest signs and comments. Then tag the style and note what you said back. Other reps don't see your entries; only you (on this phone or browser) and the workshop trainer do.</p>
     <div class="status-line"><span class="dot off" id="statusDot"></span><span id="statusText">Connecting…</span></div>
   </header>
 
   <form class="add" id="addForm">
+
+    <div>
+      <label class="choice-label" for="product">Product <span class="ar">اسم المنتج</span></label>
+      <div class="product-row">
+        <input type="text" id="product" maxlength="80" list="productList" autocomplete="off" placeholder="Brand name, e.g. the product you detailed">
+        <button type="button" class="choice" id="generalBtn">No product <span class="ar">بدون منتج</span></button>
+      </div>
+      <datalist id="productList"></datalist>
+      <span class="hint">Write it the same way every time so the trainer can group it. Past names show as you type.</span>
+    </div>
 
     <div>
       <span class="hint" style="display:block;margin-bottom:6px;font-weight:600;color:var(--ink)">Social Style</span>
@@ -206,8 +219,8 @@ button.mic[data-state="working"]{opacity:.6;cursor:default}
 
     <div class="two-col">
       <label class="field">
-        Context (product / situation)
-        <input type="text" id="context" maxlength="120" placeholder="e.g. cardiology, price objection">
+        Situation (specialty / moment)
+        <input type="text" id="context" maxlength="120" placeholder="e.g. cardiology, first visit">
       </label>
       <label class="field">
         What you said back (optional)
@@ -304,6 +317,14 @@ $("outcomeRow").addEventListener("click", e=>{
   markChoice("outcomeRow", "outcome", selectedOutcome);
 });
 $("rebuttal").addEventListener("input", setOutcomeVisible);
+// "No product" is saved as General, so the trainer can still group those entries.
+$("generalBtn").addEventListener("click", ()=>{ $("product").value = "General"; $("formErr").textContent = ""; });
+/** Fills the product suggestions from the names this browser already used. */
+function renderProductList(){
+  const seen = new Map();
+  liveDocs.forEach(d=>{ const p = (d.product||"").trim(); if(p && !seen.has(p.toLowerCase())) seen.set(p.toLowerCase(), p); });
+  $("productList").innerHTML = [...seen.values()].map(p=>`<option value="${escapeHtml(p)}">`).join("");
+}
 
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -342,6 +363,7 @@ function makeCard(d){
     <div class="obj-text">${escapeHtml(d.text_ar||"")}</div>
     <div class="meta-line">
       ${d.isExample ? '<span class="badge example">example</span>' : ""}
+      ${d.product ? `<span class="badge product">${escapeHtml(d.product)}</span>` : ""}
       ${!d.isExample && d.kind ? `<span class="badge kind">${KIND_LABEL[d.kind] || ""}${d.kind === "excuse" && d.real_reason ? " · " + REASON_LABEL[d.real_reason] : ""}</span>` : ""}
       ${d.outcome ? `<span class="badge res-${d.outcome}">${OUTCOME_LABEL[d.outcome]}</span>` : ""}
       ${d.code_switch ? '<span class="badge switch">code-switch</span>' : ""}
@@ -379,6 +401,7 @@ async function load(){
     $("statusDot").classList.remove("off");
     $("statusText").textContent = "Connected — your entries are saved.";
     renderBoard();
+    renderProductList();
   }catch(e){
     $("statusDot").classList.add("off");
     $("statusText").textContent = "Can't reach the board — refresh the page.";
@@ -389,14 +412,16 @@ $("addForm").addEventListener("submit", async e=>{
   e.preventDefault();
   const errEl = $("formErr");
   errEl.textContent = "";
-  if(!selectedStyle){ errEl.textContent = "Pick a Social Style first."; return; }
+  const product = $("product").value.trim().replace(/\s+/g, " ");
+  if(!product){ errEl.textContent = "Write the product name first, or tap No product."; $("product").focus(); return; }
+  if(!selectedStyle){ errEl.textContent = "Pick a Social Style."; return; }
   if(!selectedKind){ errEl.textContent = "Pick what the doctor said: real objection, false objection, interest sign or comment."; return; }
   const text_ar = $("objText").value.trim();
   if(!text_ar){ errEl.textContent = "Write what the doctor said."; return; }
   const btn = $("submitBtn");
   btn.disabled = true;
   const res = await send({
-    action:"add", style:selectedStyle, text_ar,
+    action:"add", product, style:selectedStyle, text_ar,
     context:$("context").value.trim(), rebuttal:$("rebuttal").value.trim(), codeSwitch:$("codeSwitch").checked,
     kind:selectedKind, realReason:selectedReason, outcome:selectedOutcome
   });
@@ -404,6 +429,8 @@ $("addForm").addEventListener("submit", async e=>{
   if(!res.ok) return;
   liveDocs.unshift(res.json.objection);
   renderBoard();
+  renderProductList();
+  // The product stays filled: a rep usually logs several things about the same product.
   const keep = voice.lastBlob && $("keepAudio").checked ? voice.lastBlob : null;
   if(keep) saveRecording(res.json.objection.id, keep);
   $("objText").value = ""; $("context").value = ""; $("rebuttal").value = ""; $("codeSwitch").checked = false;

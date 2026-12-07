@@ -91,8 +91,9 @@ describe('migration history map', () => {
     const notApplied = Object.entries(map.files).filter(([, e]) => e.status === 'not-applied').map(([f]) => f)
     // validation migration applied 2026-11-06; server-only insert applied 2026-11-12.
     // Server scoring functions and lock applied 2026-11-27.
-    // Objection Bank trainer review fields: waiting for the owner (2026-12-01). Unverified style: waiting (2026-12-02). Kind/real reason/outcome: waiting (2026-12-06).
+    // Objection Bank trainer review fields: waiting for the owner (2026-12-01). Unverified style: waiting (2026-12-02). Kind/real reason/outcome: applied by the owner 2026-12-06.
+    // Product: waiting (2026-12-07).
     // Key message attempt spoken flag: applied by the owner 2026-12-05.
-    expect(notApplied).toEqual(['20261127150000_workshop_objections_owner.sql', '20261201120000_workshop_objections_review.sql', '20261201130000_workshop_objections_audio.sql', '20261202120000_workshop_objections_unverified.sql', '20261206120000_workshop_objections_kind.sql'])
+    expect(notApplied).toEqual(['20261127150000_workshop_objections_owner.sql', '20261201120000_workshop_objections_review.sql', '20261201130000_workshop_objections_audio.sql', '20261202120000_workshop_objections_unverified.sql', '20261207120000_workshop_objections_product.sql'])
   })
 })

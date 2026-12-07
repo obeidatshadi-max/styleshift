@@ -388,7 +388,8 @@ function card(d){
   return el;
 }
 
-function csvCell(v){ const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; }
+// Reps write this text: a leading = + - @ tab or CR would run as a formula in Excel, so it is prefixed with '.
+function csvCell(v){ let s = String(v ?? ""); if(/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; }
 function exportCsv(){
   const cols = ["review_status","product","style","kind","real_reason","text_ar","context","rebuttal","outcome","code_switch","realism","trainer_realism","trainer_note","created_at","reviewed_at"];
   const lines = [cols.concat("has_recording").join(",")].concat(filtered().map(d => cols.map(c => csvCell(d[c])).concat(d.audio_path ? "yes" : "no").join(",")));

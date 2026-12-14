@@ -83,6 +83,9 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
 .matrix td button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 .matrix .zero{color:var(--line)}
 .matrix .none{font-style:italic;color:var(--ink-soft)}
+#numbers h3{font-size:.9rem;margin:16px 0 6px}
+#numbers table{min-width:0}
+#numbers th,#numbers td{padding:6px 4px}
 .worked summary{cursor:pointer;font-weight:600}
 .worked h3{font-size:.9rem;margin:14px 0 6px}
 .worked ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:.85rem}
@@ -151,6 +154,11 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
       <p class="hint-line">Counts follow the status tab and the "what the doctor said" filter. Tap a number to see those entries.</p>
       <div class="matrix-scroll" id="matrixBody"></div>
     </details>
+    <details class="panel matrix" id="numbers">
+      <summary>Numbers</summary>
+      <p class="hint-line">Follows the product filter. Rejected entries are left out.</p>
+      <div id="numbersBody"></div>
+    </details>
     <details class="panel report" id="report">
       <summary>Marketing report by product</summary>
       <p class="hint-line">Pick a product to see the objections doctors raise most often, grouped by Social Style, in the doctors' own words. Same wording is counted together. Rejected entries are never included.</p>
@@ -180,6 +188,8 @@ const STATUS_LABEL = {pending:"To review",approved:"Approved",rejected:"Rejected
 const KINDS = ["objection","excuse","interest","comment"];
 const KIND_LABEL = {objection:"Real objection",excuse:"False objection (not the real reason)",interest:"Interest sign",comment:"Comment"};
 const REASON_LABEL = {price:"Price",no_time:"No time",other_company:"Uses another company",no_trust:"Doesn't trust it",not_sure:"Not sure"};
+/** Real-reason label as safe HTML: known values get their label, anything else is escaped. */
+function reasonHtml(r){ return esc(REASON_LABEL[r] || r); }
 const OUTCOME_LABEL = {yes:"Worked",a_little:"Worked a little",no:"Did not work"};
 const $ = id => document.getElementById(id);
 
@@ -301,7 +311,7 @@ function renderWorked(){
     if(!items.length) return "";
     return `<h3>${KIND_LABEL[k]} (${items.length})</h3><ol>${items.map(d =>
       `<li><span class="ar">${esc(d.text_ar)}</span><br>Reply: <span class="ar">${esc(d.rebuttal)}</span>
-       <div class="who">${OUTCOME_LABEL[d.outcome]} · ${STYLE_LABEL[d.style] || d.style}${d.real_reason ? " · real reason: " + REASON_LABEL[d.real_reason] : ""}${d.review_status === "pending" ? " · not reviewed yet" : ""}</div></li>`).join("")}</ol>`;
+       <div class="who">${OUTCOME_LABEL[d.outcome]} · ${esc(STYLE_LABEL[d.style] || d.style)}${d.real_reason ? " · real reason: " + reasonHtml(d.real_reason) : ""}${d.review_status === "pending" ? " · not reviewed yet" : ""}</div></li>`).join("")}</ol>`;
   }).join("");
 }
 
@@ -391,7 +401,7 @@ function renderReport(){
   }
   const split = byStyle.map(x => `${STYLE_LABEL[x.style]} ${x.total}`).join(" · ");
   const item = g => `<li><span class="n">${g.n}×</span> <span class="ar">${esc(g.text)}</span>
-    ${g.reasons.length ? `<div class="who">Real reason: ${g.reasons.map(([r,n]) => `${REASON_LABEL[r] || r} (${n})`).join(", ")}</div>` : ""}
+    ${g.reasons.length ? `<div class="who">Real reason: ${g.reasons.map(([r,n]) => `${reasonHtml(r)} (${n})`).join(", ")}</div>` : ""}
     ${g.contexts.length ? `<div class="who">When: ${g.contexts.map(esc).join(" · ")}</div>` : ""}
     ${g.reply ? `<div class="who">Reply that ${g.reply.outcome === "yes" ? "worked" : "worked a little"}: <span class="ar">${esc(g.reply.rebuttal)}</span></div>` : ""}</li>`;
   $("reportBody").innerHTML = `
@@ -399,7 +409,7 @@ function renderReport(){
     <p class="rep-sum">${entries.length} entries (${scope}) · ${esc(split)} · ${new Date().toLocaleDateString()}</p>
     ${byStyle.map(x => `<section class="rep-style ${x.style}">
       <h3>${STYLE_LABEL[x.style]} doctors (${x.total})</h3>
-      ${x.reasons.length ? `<div class="who">Real reasons behind false objections: ${x.reasons.map(([r,n]) => `${REASON_LABEL[r] || r} ${n}`).join(", ")}</div>` : ""}
+      ${x.reasons.length ? `<div class="who">Real reasons behind false objections: ${x.reasons.map(([r,n]) => `${reasonHtml(r)} ${n}`).join(", ")}</div>` : ""}
       ${REPORT_KINDS.map(([k, title]) => x.kinds[k].length ? `<h4>${title}</h4><ol>${x.kinds[k].slice(0, 10).map(item).join("")}</ol>${x.kinds[k].length > 10 ? `<div class="who">+ ${x.kinds[k].length - 10} more in the CSV</div>` : ""}` : "").join("")}
     </section>`).join("")}`;
 }
@@ -424,10 +434,68 @@ function exportReportCsv(){
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+/** Whole-number percent of n out of total; a dash when there is nothing to divide. */
+function pct(n, total){ return total ? Math.round(100 * n / total) + "%" : "–"; }
+
+/**
+ * Three plain numbers, no AI: how often reps' replies work for each Social Style, how many objections
+ * per product are false (not the real reason), and what is still waiting for review. Rejected never counts.
+ */
+function renderNumbers(){
+  const product = $("productFilter").value;
+  const live = docs.filter(d => d.review_status !== "rejected" && (!product || productKey(d) === product));
+  if(!live.length){ $("numbersBody").innerHTML = `<div class="empty">Nothing here.</div>`; return; }
+
+  // 1. Replies with a result, by Social Style.
+  const tried = live.filter(d => d.rebuttal && d.outcome);
+  const replyRow = (label, list) => {
+    const c = o => list.filter(d => d.outcome === o).length;
+    return `<tr><td>${label}</td><td>${list.length}</td><td>${pct(c("yes"), list.length)}</td><td>${pct(c("a_little"), list.length)}</td><td>${pct(c("no"), list.length)}</td></tr>`;
+  };
+  const replies = tried.length
+    ? `<table><thead><tr><th>Social Style</th><th>Replies with a result</th><th>Worked</th><th>Worked a little</th><th>Did not work</th></tr></thead><tbody>${
+        STYLES.map(s => [s, tried.filter(d => d.style === s)]).filter(([, l]) => l.length).map(([s, l]) => replyRow(STYLE_LABEL[s], l)).join("")
+      }${replyRow("<b>All</b>", tried)}</tbody></table>`
+    : `<div class="empty">No rep has said yet whether a reply worked.</div>`;
+
+  // 2. Real vs false objections, by product.
+  const objRows = products(live).map(p => {
+    const mine = live.filter(d => productKey(d) === p.key);
+    const real = mine.filter(d => (d.kind || "objection") === "objection").length;
+    const fake = mine.filter(d => d.kind === "excuse");
+    if(!real && !fake.length) return "";
+    const reasons = new Map();
+    fake.forEach(d => d.real_reason && reasons.set(d.real_reason, (reasons.get(d.real_reason) || 0) + 1));
+    const top = [...reasons.entries()].sort((a,b) => b[1]-a[1])[0];
+    return `<tr><td class="${p.key === NO_PRODUCT ? "none" : ""}">${esc(p.label)}</td><td>${real}</td><td>${fake.length}</td><td>${pct(fake.length, real + fake.length)}</td><td>${top ? `${reasonHtml(top[0])} (${top[1]})` : "–"}</td></tr>`;
+  }).join("");
+  const falseShare = objRows
+    ? `<table><thead><tr><th>Product</th><th>Real objections</th><th>False objections</th><th>False share</th><th>Most common real reason</th></tr></thead><tbody>${objRows}</tbody></table>`
+    : `<div class="empty">No objections yet.</div>`;
+
+  // 3. Waiting for review, by product, with the oldest wait in days.
+  const now = Date.now();
+  const waitRows = products(live.filter(d => d.review_status === "pending")).map(p => {
+    const mine = live.filter(d => d.review_status === "pending" && productKey(d) === p.key);
+    const oldest = Math.min(...mine.map(d => d.created_at ? Date.parse(d.created_at) : now));
+    const days = Math.max(0, Math.floor((now - oldest) / 86400000));
+    return `<tr><td class="${p.key === NO_PRODUCT ? "none" : ""}">${esc(p.label)}</td><td>${mine.length}</td><td>${days === 0 ? "today" : days === 1 ? "1 day" : days + " days"}</td></tr>`;
+  }).join("");
+  const waiting = waitRows
+    ? `<table><thead><tr><th>Product</th><th>Waiting for review</th><th>Oldest waiting</th></tr></thead><tbody>${waitRows}</tbody></table>`
+    : `<div class="empty">Nothing is waiting for review.</div>`;
+
+  $("numbersBody").innerHTML = `
+    <h3>Do the reps' replies work?</h3><div class="matrix-scroll">${replies}</div>
+    <h3>How many objections are false (not the real reason)?</h3><div class="matrix-scroll">${falseShare}</div>
+    <h3>Waiting for review</h3><div class="matrix-scroll">${waiting}</div>`;
+}
+
 function render(){
   renderTabs();
   renderProductFilter();
   renderMatrix();
+  renderNumbers();
   renderReport();
   renderWorked();
   const list = $("list");
@@ -446,12 +514,12 @@ function card(d){
   const date = d.created_at ? new Date(d.created_at).toLocaleDateString() : "";
   el.innerHTML = `
     <div class="meta">
-      <span class="status ${d.review_status}">${STATUS_LABEL[d.review_status] || d.review_status}</span>
+      <span class="status ${esc(d.review_status)}">${esc(STATUS_LABEL[d.review_status] || d.review_status)}</span>
       <span>${esc(date)}</span>
       ${d.code_switch ? "<span>code-switch</span>" : ""}
       ${d.realism ? `<span>rep rated ${d.realism}/5</span>` : ""}
       ${d.audio_path ? "<span>🎙 recording</span>" : ""}
-      ${d.kind === "excuse" && d.real_reason ? `<span>real reason: ${REASON_LABEL[d.real_reason] || d.real_reason}</span>` : ""}
+      ${d.kind === "excuse" && d.real_reason ? `<span>real reason: ${reasonHtml(d.real_reason)}</span>` : ""}
     </div>
     <textarea class="obj" dir="rtl" maxlength="500" aria-label="Objection">${esc(d.text_ar)}</textarea>
     ${d.audio_path ? `<div class="audio-row"><button type="button" class="play">▶ Play the rep's recording</button></div>` : ""}

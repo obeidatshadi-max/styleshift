@@ -83,6 +83,9 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
 .matrix td button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 .matrix .zero{color:var(--line)}
 .matrix .none{font-style:italic;color:var(--ink-soft)}
+#numbers h3{font-size:.9rem;margin:16px 0 6px}
+#numbers table{min-width:0}
+#numbers th,#numbers td{padding:6px 4px}
 .worked summary{cursor:pointer;font-weight:600}
 .worked h3{font-size:.9rem;margin:14px 0 6px}
 .worked ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:.85rem}
@@ -150,6 +153,11 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
       <summary>By product and Social Style</summary>
       <p class="hint-line">Counts follow the status tab and the "what the doctor said" filter. Tap a number to see those entries.</p>
       <div class="matrix-scroll" id="matrixBody"></div>
+    </details>
+    <details class="panel matrix" id="numbers">
+      <summary>Numbers</summary>
+      <p class="hint-line">Follows the product filter. Rejected entries are left out.</p>
+      <div id="numbersBody"></div>
     </details>
     <details class="panel report" id="report">
       <summary>Marketing report by product</summary>
@@ -424,10 +432,68 @@ function exportReportCsv(){
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+/** Whole-number percent of n out of total; a dash when there is nothing to divide. */
+function pct(n, total){ return total ? Math.round(100 * n / total) + "%" : "–"; }
+
+/**
+ * Three plain numbers, no AI: how often reps' replies work for each Social Style, how many objections
+ * per product are false (not the real reason), and what is still waiting for review. Rejected never counts.
+ */
+function renderNumbers(){
+  const product = $("productFilter").value;
+  const live = docs.filter(d => d.review_status !== "rejected" && (!product || productKey(d) === product));
+  if(!live.length){ $("numbersBody").innerHTML = `<div class="empty">Nothing here.</div>`; return; }
+
+  // 1. Replies with a result, by Social Style.
+  const tried = live.filter(d => d.rebuttal && d.outcome);
+  const replyRow = (label, list) => {
+    const c = o => list.filter(d => d.outcome === o).length;
+    return `<tr><td>${label}</td><td>${list.length}</td><td>${pct(c("yes"), list.length)}</td><td>${pct(c("a_little"), list.length)}</td><td>${pct(c("no"), list.length)}</td></tr>`;
+  };
+  const replies = tried.length
+    ? `<table><thead><tr><th>Social Style</th><th>Replies with a result</th><th>Worked</th><th>Worked a little</th><th>Did not work</th></tr></thead><tbody>${
+        STYLES.map(s => [s, tried.filter(d => d.style === s)]).filter(([, l]) => l.length).map(([s, l]) => replyRow(STYLE_LABEL[s], l)).join("")
+      }${replyRow("<b>All</b>", tried)}</tbody></table>`
+    : `<div class="empty">No rep has said yet whether a reply worked.</div>`;
+
+  // 2. Real vs false objections, by product.
+  const objRows = products(live).map(p => {
+    const mine = live.filter(d => productKey(d) === p.key);
+    const real = mine.filter(d => (d.kind || "objection") === "objection").length;
+    const fake = mine.filter(d => d.kind === "excuse");
+    if(!real && !fake.length) return "";
+    const reasons = new Map();
+    fake.forEach(d => d.real_reason && reasons.set(d.real_reason, (reasons.get(d.real_reason) || 0) + 1));
+    const top = [...reasons.entries()].sort((a,b) => b[1]-a[1])[0];
+    return `<tr><td class="${p.key === NO_PRODUCT ? "none" : ""}">${esc(p.label)}</td><td>${real}</td><td>${fake.length}</td><td>${pct(fake.length, real + fake.length)}</td><td>${top ? `${REASON_LABEL[top[0]] || top[0]} (${top[1]})` : "–"}</td></tr>`;
+  }).join("");
+  const falseShare = objRows
+    ? `<table><thead><tr><th>Product</th><th>Real objections</th><th>False objections</th><th>False share</th><th>Most common real reason</th></tr></thead><tbody>${objRows}</tbody></table>`
+    : `<div class="empty">No objections yet.</div>`;
+
+  // 3. Waiting for review, by product, with the oldest wait in days.
+  const now = Date.now();
+  const waitRows = products(live.filter(d => d.review_status === "pending")).map(p => {
+    const mine = live.filter(d => d.review_status === "pending" && productKey(d) === p.key);
+    const oldest = Math.min(...mine.map(d => d.created_at ? Date.parse(d.created_at) : now));
+    const days = Math.max(0, Math.floor((now - oldest) / 86400000));
+    return `<tr><td class="${p.key === NO_PRODUCT ? "none" : ""}">${esc(p.label)}</td><td>${mine.length}</td><td>${days === 0 ? "today" : days === 1 ? "1 day" : days + " days"}</td></tr>`;
+  }).join("");
+  const waiting = waitRows
+    ? `<table><thead><tr><th>Product</th><th>Waiting for review</th><th>Oldest waiting</th></tr></thead><tbody>${waitRows}</tbody></table>`
+    : `<div class="empty">Nothing is waiting for review.</div>`;
+
+  $("numbersBody").innerHTML = `
+    <h3>Do the reps' replies work?</h3><div class="matrix-scroll">${replies}</div>
+    <h3>How many objections are false (not the real reason)?</h3><div class="matrix-scroll">${falseShare}</div>
+    <h3>Waiting for review</h3><div class="matrix-scroll">${waiting}</div>`;
+}
+
 function render(){
   renderTabs();
   renderProductFilter();
   renderMatrix();
+  renderNumbers();
   renderReport();
   renderWorked();
   const list = $("list");

@@ -188,6 +188,8 @@ const STATUS_LABEL = {pending:"To review",approved:"Approved",rejected:"Rejected
 const KINDS = ["objection","excuse","interest","comment"];
 const KIND_LABEL = {objection:"Real objection",excuse:"False objection (not the real reason)",interest:"Interest sign",comment:"Comment"};
 const REASON_LABEL = {price:"Price",no_time:"No time",other_company:"Uses another company",no_trust:"Doesn't trust it",not_sure:"Not sure"};
+/** Real-reason label as safe HTML: known values get their label, anything else is escaped. */
+function reasonHtml(r){ return esc(REASON_LABEL[r] || r); }
 const OUTCOME_LABEL = {yes:"Worked",a_little:"Worked a little",no:"Did not work"};
 const $ = id => document.getElementById(id);
 
@@ -309,7 +311,7 @@ function renderWorked(){
     if(!items.length) return "";
     return `<h3>${KIND_LABEL[k]} (${items.length})</h3><ol>${items.map(d =>
       `<li><span class="ar">${esc(d.text_ar)}</span><br>Reply: <span class="ar">${esc(d.rebuttal)}</span>
-       <div class="who">${OUTCOME_LABEL[d.outcome]} · ${STYLE_LABEL[d.style] || d.style}${d.real_reason ? " · real reason: " + REASON_LABEL[d.real_reason] : ""}${d.review_status === "pending" ? " · not reviewed yet" : ""}</div></li>`).join("")}</ol>`;
+       <div class="who">${OUTCOME_LABEL[d.outcome]} · ${esc(STYLE_LABEL[d.style] || d.style)}${d.real_reason ? " · real reason: " + reasonHtml(d.real_reason) : ""}${d.review_status === "pending" ? " · not reviewed yet" : ""}</div></li>`).join("")}</ol>`;
   }).join("");
 }
 
@@ -399,7 +401,7 @@ function renderReport(){
   }
   const split = byStyle.map(x => `${STYLE_LABEL[x.style]} ${x.total}`).join(" · ");
   const item = g => `<li><span class="n">${g.n}×</span> <span class="ar">${esc(g.text)}</span>
-    ${g.reasons.length ? `<div class="who">Real reason: ${g.reasons.map(([r,n]) => `${REASON_LABEL[r] || r} (${n})`).join(", ")}</div>` : ""}
+    ${g.reasons.length ? `<div class="who">Real reason: ${g.reasons.map(([r,n]) => `${reasonHtml(r)} (${n})`).join(", ")}</div>` : ""}
     ${g.contexts.length ? `<div class="who">When: ${g.contexts.map(esc).join(" · ")}</div>` : ""}
     ${g.reply ? `<div class="who">Reply that ${g.reply.outcome === "yes" ? "worked" : "worked a little"}: <span class="ar">${esc(g.reply.rebuttal)}</span></div>` : ""}</li>`;
   $("reportBody").innerHTML = `
@@ -407,7 +409,7 @@ function renderReport(){
     <p class="rep-sum">${entries.length} entries (${scope}) · ${esc(split)} · ${new Date().toLocaleDateString()}</p>
     ${byStyle.map(x => `<section class="rep-style ${x.style}">
       <h3>${STYLE_LABEL[x.style]} doctors (${x.total})</h3>
-      ${x.reasons.length ? `<div class="who">Real reasons behind false objections: ${x.reasons.map(([r,n]) => `${REASON_LABEL[r] || r} ${n}`).join(", ")}</div>` : ""}
+      ${x.reasons.length ? `<div class="who">Real reasons behind false objections: ${x.reasons.map(([r,n]) => `${reasonHtml(r)} ${n}`).join(", ")}</div>` : ""}
       ${REPORT_KINDS.map(([k, title]) => x.kinds[k].length ? `<h4>${title}</h4><ol>${x.kinds[k].slice(0, 10).map(item).join("")}</ol>${x.kinds[k].length > 10 ? `<div class="who">+ ${x.kinds[k].length - 10} more in the CSV</div>` : ""}` : "").join("")}
     </section>`).join("")}`;
 }
@@ -465,7 +467,7 @@ function renderNumbers(){
     const reasons = new Map();
     fake.forEach(d => d.real_reason && reasons.set(d.real_reason, (reasons.get(d.real_reason) || 0) + 1));
     const top = [...reasons.entries()].sort((a,b) => b[1]-a[1])[0];
-    return `<tr><td class="${p.key === NO_PRODUCT ? "none" : ""}">${esc(p.label)}</td><td>${real}</td><td>${fake.length}</td><td>${pct(fake.length, real + fake.length)}</td><td>${top ? `${REASON_LABEL[top[0]] || top[0]} (${top[1]})` : "–"}</td></tr>`;
+    return `<tr><td class="${p.key === NO_PRODUCT ? "none" : ""}">${esc(p.label)}</td><td>${real}</td><td>${fake.length}</td><td>${pct(fake.length, real + fake.length)}</td><td>${top ? `${reasonHtml(top[0])} (${top[1]})` : "–"}</td></tr>`;
   }).join("");
   const falseShare = objRows
     ? `<table><thead><tr><th>Product</th><th>Real objections</th><th>False objections</th><th>False share</th><th>Most common real reason</th></tr></thead><tbody>${objRows}</tbody></table>`
@@ -512,12 +514,12 @@ function card(d){
   const date = d.created_at ? new Date(d.created_at).toLocaleDateString() : "";
   el.innerHTML = `
     <div class="meta">
-      <span class="status ${d.review_status}">${STATUS_LABEL[d.review_status] || d.review_status}</span>
+      <span class="status ${esc(d.review_status)}">${esc(STATUS_LABEL[d.review_status] || d.review_status)}</span>
       <span>${esc(date)}</span>
       ${d.code_switch ? "<span>code-switch</span>" : ""}
       ${d.realism ? `<span>rep rated ${d.realism}/5</span>` : ""}
       ${d.audio_path ? "<span>🎙 recording</span>" : ""}
-      ${d.kind === "excuse" && d.real_reason ? `<span>real reason: ${REASON_LABEL[d.real_reason] || d.real_reason}</span>` : ""}
+      ${d.kind === "excuse" && d.real_reason ? `<span>real reason: ${reasonHtml(d.real_reason)}</span>` : ""}
     </div>
     <textarea class="obj" dir="rtl" maxlength="500" aria-label="Objection">${esc(d.text_ar)}</textarea>
     ${d.audio_path ? `<div class="audio-row"><button type="button" class="play">▶ Play the rep's recording</button></div>` : ""}

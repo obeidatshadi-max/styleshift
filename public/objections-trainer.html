@@ -88,6 +88,26 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
 .worked ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:.85rem}
 .worked .ar{direction:rtl;unicode-bidi:isolate;font-family:'Tajawal',sans-serif}
 .worked .who{color:var(--ink-soft);font-size:.75rem}
+.report summary{cursor:pointer;font-weight:600}
+.check{display:flex;gap:6px;align-items:center;font-size:.85rem}
+.rep-head{margin:16px 0 4px;font-family:'Zilla Slab',Georgia,serif;font-size:1.3rem}
+.rep-sum{font-size:.85rem;color:var(--ink-soft);margin:0 0 10px}
+.rep-style{border-inline-start:5px solid var(--line);padding:4px 0 4px 12px;margin:16px 0}
+.rep-style.driver{border-inline-start-color:var(--driver)} .rep-style.expressive{border-inline-start-color:var(--expressive)}
+.rep-style.amiable{border-inline-start-color:var(--amiable)} .rep-style.analytical{border-inline-start-color:var(--analytical)}
+.rep-style.unverified{border-inline-start-color:var(--unverified)}
+.rep-style h3{font-size:1rem;margin:0 0 6px}
+.rep-style h4{font-size:.8rem;color:var(--ink-soft);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.03em}
+.rep-style ol{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:.88rem}
+.rep-style .ar{direction:rtl;unicode-bidi:isolate;font-family:'Tajawal',sans-serif;font-size:1rem}
+.rep-style .n{font-variant-numeric:tabular-nums;font-weight:700}
+.rep-style .who{color:var(--ink-soft);font-size:.75rem}
+@media print{
+  body{background:#fff;color:#000;padding:0}
+  .wrap > :not(#board), #board > :not(#report), .no-print, .report > summary, .report > .hint-line{display:none!important}
+  #report{border:none;padding:0}
+  .rep-style{break-inside:avoid}
+}
 </style>
 </head>
 <body>
@@ -130,6 +150,17 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
       <summary>By product and Social Style</summary>
       <p class="hint-line">Counts follow the status tab and the "what the doctor said" filter. Tap a number to see those entries.</p>
       <div class="matrix-scroll" id="matrixBody"></div>
+    </details>
+    <details class="panel report" id="report">
+      <summary>Marketing report by product</summary>
+      <p class="hint-line">Pick a product to see the objections doctors raise most often, grouped by Social Style, in the doctors' own words. Same wording is counted together. Rejected entries are never included.</p>
+      <div class="row no-print">
+        <select id="reportProduct" aria-label="Product for the report"><option value="">Choose a product</option></select>
+        <label class="check"><input type="checkbox" id="reportPending"> Include entries not reviewed yet</label>
+        <button type="button" id="reportPrint" disabled>Print / Save as PDF</button>
+        <button type="button" id="reportCsv" disabled>Download report CSV</button>
+      </div>
+      <div id="reportBody"></div>
     </details>
     <details class="panel worked" id="worked">
       <summary>Replies that worked</summary>
@@ -274,10 +305,130 @@ function renderWorked(){
   }).join("");
 }
 
+/**
+ * Same objection, typed differently: drop harakat and tatweel, unify alef / ya / ta marbuta / hamza seats,
+ * drop punctuation, collapse spaces. Used only to count repeats; the report shows the rep's own wording.
+ */
+function arKey(s){
+  return String(s || "")
+    .replace(/[ً-ْٰـ]/g, "")
+    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/** Entries in the report for one product: never rejected; not-yet-reviewed only when ticked. */
+function reportEntries(pkey){
+  const withPending = $("reportPending").checked;
+  return docs.filter(d => productKey(d) === pkey && d.review_status !== "rejected" &&
+    (withPending || d.review_status === "approved"));
+}
+
+/**
+ * Group entries that say the same thing. Each group: the wording used most, how many times it was heard,
+ * the real reasons behind it (false objections), and the best reply that worked (Worked before Worked a little).
+ */
+function groupSaying(items){
+  const groups = new Map();
+  items.forEach(d => {
+    const k = arKey(d.text_ar);
+    if(!k) return;
+    const g = groups.get(k) || {n:0, spellings:new Map(), reasons:new Map(), contexts:new Set(), replies:[]};
+    g.n++;
+    const t = (d.text_ar || "").trim();
+    g.spellings.set(t, (g.spellings.get(t) || 0) + 1);
+    if(d.real_reason) g.reasons.set(d.real_reason, (g.reasons.get(d.real_reason) || 0) + 1);
+    if(d.context) g.contexts.add(d.context.trim());
+    if(d.rebuttal && (d.outcome === "yes" || d.outcome === "a_little")) g.replies.push(d);
+    groups.set(k, g);
+  });
+  const rank = {yes:0, a_little:1};
+  return [...groups.values()].map(g => ({
+    n: g.n,
+    text: [...g.spellings.entries()].sort((a,b) => b[1]-a[1])[0][0],
+    reasons: [...g.reasons.entries()].sort((a,b) => b[1]-a[1]),
+    contexts: [...g.contexts].slice(0, 3),
+    reply: g.replies.sort((a,b) => rank[a.outcome]-rank[b.outcome] || (b.trainer_realism||0)-(a.trainer_realism||0))[0] || null
+  })).sort((a,b) => b.n - a.n || a.text.localeCompare(b.text, "ar"));
+}
+
+/** The report as data, so the screen, the print and the CSV all show the same thing. */
+function buildReport(pkey){
+  const entries = reportEntries(pkey);
+  const byStyle = STYLES.map(s => {
+    const mine = entries.filter(d => d.style === s);
+    const kinds = {};
+    KINDS.forEach(k => { kinds[k] = groupSaying(mine.filter(d => (d.kind || "objection") === k)); });
+    const reasons = new Map();
+    mine.filter(d => d.kind === "excuse" && d.real_reason).forEach(d => reasons.set(d.real_reason, (reasons.get(d.real_reason) || 0) + 1));
+    return {style:s, total:mine.length, kinds, reasons:[...reasons.entries()].sort((a,b) => b[1]-a[1])};
+  }).filter(x => x.total);
+  return {entries, byStyle};
+}
+
+const REPORT_KINDS = [["objection","Real objections"],["excuse","False objections (not the real reason)"],["interest","Interest signs"],["comment","Comments"]];
+
+function renderReportOptions(){
+  const sel = $("reportProduct");
+  const current = sel.value;
+  const all = products(docs.filter(d => d.review_status !== "rejected"));
+  sel.innerHTML = `<option value="">Choose a product</option>` +
+    all.map(p => `<option value="${esc(p.key)}">${esc(p.label)}</option>`).join("");
+  sel.value = all.some(p => p.key === current) ? current : "";
+}
+
+function renderReport(){
+  renderReportOptions();
+  const pkey = $("reportProduct").value;
+  $("reportPrint").disabled = $("reportCsv").disabled = !pkey;
+  if(!pkey){ $("reportBody").innerHTML = ""; return; }
+  const label = $("reportProduct").selectedOptions[0].textContent;
+  const {entries, byStyle} = buildReport(pkey);
+  const scope = $("reportPending").checked ? "approved and not yet reviewed" : "approved only";
+  if(!entries.length){
+    $("reportBody").innerHTML = `<h2 class="rep-head">${esc(label)}</h2><div class="empty">No ${scope === "approved only" ? "approved " : ""}entries for this product yet.${scope === "approved only" ? " Tick “Include entries not reviewed yet” to see them." : ""}</div>`;
+    return;
+  }
+  const split = byStyle.map(x => `${STYLE_LABEL[x.style]} ${x.total}`).join(" · ");
+  const item = g => `<li><span class="n">${g.n}×</span> <span class="ar">${esc(g.text)}</span>
+    ${g.reasons.length ? `<div class="who">Real reason: ${g.reasons.map(([r,n]) => `${REASON_LABEL[r] || r} (${n})`).join(", ")}</div>` : ""}
+    ${g.contexts.length ? `<div class="who">When: ${g.contexts.map(esc).join(" · ")}</div>` : ""}
+    ${g.reply ? `<div class="who">Reply that ${g.reply.outcome === "yes" ? "worked" : "worked a little"}: <span class="ar">${esc(g.reply.rebuttal)}</span></div>` : ""}</li>`;
+  $("reportBody").innerHTML = `
+    <h2 class="rep-head">${esc(label)}</h2>
+    <p class="rep-sum">${entries.length} entries (${scope}) · ${esc(split)} · ${new Date().toLocaleDateString()}</p>
+    ${byStyle.map(x => `<section class="rep-style ${x.style}">
+      <h3>${STYLE_LABEL[x.style]} doctors (${x.total})</h3>
+      ${x.reasons.length ? `<div class="who">Real reasons behind false objections: ${x.reasons.map(([r,n]) => `${REASON_LABEL[r] || r} ${n}`).join(", ")}</div>` : ""}
+      ${REPORT_KINDS.map(([k, title]) => x.kinds[k].length ? `<h4>${title}</h4><ol>${x.kinds[k].slice(0, 10).map(item).join("")}</ol>${x.kinds[k].length > 10 ? `<div class="who">+ ${x.kinds[k].length - 10} more in the CSV</div>` : ""}` : "").join("")}
+    </section>`).join("")}`;
+}
+
+function exportReportCsv(){
+  const pkey = $("reportProduct").value;
+  if(!pkey) return;
+  const label = $("reportProduct").selectedOptions[0].textContent;
+  const {byStyle} = buildReport(pkey);
+  const cols = ["product","social_style","what_doctor_said","objection_ar","times_heard","real_reasons","contexts","best_reply_ar","reply_result"];
+  const rows = [];
+  byStyle.forEach(x => REPORT_KINDS.forEach(([k]) => x.kinds[k].forEach(g => rows.push([
+    label, STYLE_LABEL[x.style], KIND_LABEL[k], g.text, g.n,
+    g.reasons.map(([r,n]) => `${REASON_LABEL[r] || r} (${n})`).join("; "),
+    g.contexts.join("; "), g.reply ? g.reply.rebuttal : "", g.reply ? OUTCOME_LABEL[g.reply.outcome] : ""]))));
+  const lines = [cols.join(",")].concat(rows.map(r => r.map(csvCell).join(",")));
+  const blob = new Blob(["﻿" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `objection-report-${label.replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 40)}-${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 function render(){
   renderTabs();
   renderProductFilter();
   renderMatrix();
+  renderReport();
   renderWorked();
   const list = $("list");
   const items = filtered();
@@ -416,6 +567,10 @@ $("matrixBody").addEventListener("click", e => {
   render();
   if(!same) $("list").scrollIntoView({behavior:"smooth", block:"start"});
 });
+$("reportProduct").addEventListener("change", renderReport);
+$("reportPending").addEventListener("change", renderReport);
+$("reportCsv").addEventListener("click", exportReportCsv);
+$("reportPrint").addEventListener("click", () => { $("report").open = true; window.print(); });
 $("kindFilter").addEventListener("change", render);
 $("search").addEventListener("input", render);
 $("exportBtn").addEventListener("click", exportCsv);

@@ -226,3 +226,18 @@ describe('/api/objections/trainer recordings', () => {
     expect(r.audio_path).toBe('a.webm')
   })
 })
+
+describe('trainer corrects the real reason', () => {
+  it('saves a reason on a false objection and clears it', async () => {
+    const r = row({ kind: 'excuse' }); rows = [r]
+    expect((await review({ id: r.id, kind: 'excuse', real_reason: 'price' })).json.objection.real_reason).toBe('price')
+    expect((await review({ id: r.id, kind: 'excuse', real_reason: null })).json.objection.real_reason).toBeNull()
+  })
+  it('refuses an unknown reason, or a reason without a false objection', async () => {
+    const r = row(); rows = [r]
+    expect((await review({ id: r.id, kind: 'excuse', real_reason: 'weather' })).status).toBe(400)
+    expect((await review({ id: r.id, real_reason: 'price' })).status).toBe(400)
+    expect((await review({ id: r.id, kind: 'objection', real_reason: 'price' })).status).toBe(400)
+    expect(r.real_reason).toBeNull()
+  })
+})

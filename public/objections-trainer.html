@@ -67,6 +67,13 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
 .stars{display:flex;gap:2px}
 .star{border:none;background:none;padding:0 1px;font-size:1.1rem;line-height:1;color:var(--line)}
 .star[data-on="true"]{color:var(--expressive)}
+.obj-view{direction:rtl;text-align:right;font-family:'Tajawal',sans-serif;font-size:1.1rem;line-height:1.55;overflow-wrap:anywhere}
+.facts{display:flex;gap:6px;flex-wrap:wrap;font-size:.78rem}
+.facts span{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+.edit-fields{display:flex;flex-direction:column;gap:10px;border-top:1px dashed var(--line);padding-top:10px}
+.actions button,.tab{min-height:40px}
+.star{min-width:34px;min-height:38px}
+.unsaved{font-size:.78rem;font-weight:700;color:var(--wait)}
 .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
 .saved{font-size:.78rem;color:var(--ok)}
 .empty{color:var(--ink-soft);font-size:.9rem;padding:12px 2px}
@@ -147,6 +154,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
         <input type="search" id="search" placeholder="Search text" aria-label="Search">
         <button type="button" id="exportBtn">Export CSV</button>
         <button type="button" id="lockBtn">Lock</button>
+        <span class="unsaved" id="unsavedCount" role="status"></span>
       </div>
     </div>
     <details class="panel matrix" id="matrix" open>
@@ -174,6 +182,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.75rem;color:var(--
       <summary>Replies that worked</summary>
       <div id="workedBody"></div>
     </details>
+    <datalist id="productNames"></datalist>
     <div class="err" id="boardErr" role="alert"></div>
     <div class="list" id="list"></div>
   </section>
@@ -196,6 +205,10 @@ const $ = id => document.getElementById(id);
 let key = "";
 let docs = [];
 let statusFilter = "pending";
+/** Edits not saved yet, by entry id. The list is redrawn often (save, search, filter), so they live here, not in the page. */
+const drafts = new Map();
+/** Entries whose edit fields are open. */
+const openIds = new Set();
 
 function readKey(){ try{ return sessionStorage.getItem(KEY_STORE) || ""; }catch(e){ return ""; } }
 function storeKey(k){ try{ k ? sessionStorage.setItem(KEY_STORE, k) : sessionStorage.removeItem(KEY_STORE); }catch(e){} }
@@ -502,13 +515,33 @@ function render(){
   const items = filtered();
   list.innerHTML = items.length ? "" : `<div class="empty">Nothing here.</div>`;
   items.forEach(d => list.appendChild(card(d)));
+  // Names already in use, so a fixed entry lands in the same group.
+  $("productNames").innerHTML = products(docs).filter(p => p.key !== NO_PRODUCT).map(p => `<option value="${esc(p.label)}">`).join("");
+  showUnsaved();
 }
 
 function starsHtml(n){
   return [1,2,3,4,5].map(i=>`<button type="button" class="star" data-n="${i}" data-on="${(n||0)>=i}" aria-label="Realism ${i} of 5">★</button>`).join("");
 }
 
+/** The fields a trainer can change, as they are saved now. */
+function savedValues(d){
+  return {text_ar:d.text_ar || "", product:d.product || "", style:d.style, kind:d.kind || "objection", real_reason:d.real_reason || null,
+    context:d.context || "", trainer_note:d.trainer_note || "", trainer_realism:d.trainer_realism || null};
+}
+
+/** Keeps only what differs from the saved entry; an entry with no difference has no draft. */
+function setDraft(d, values){
+  const base = savedValues(d), diff = {};
+  Object.keys(base).forEach(k => { if(values[k] !== base[k]) diff[k] = values[k]; });
+  if(Object.keys(diff).length) drafts.set(d.id, diff); else drafts.delete(d.id);
+}
+
+function showUnsaved(){ $("unsavedCount").textContent = drafts.size ? `${drafts.size} with unsaved changes` : ""; }
+
 function card(d){
+  const v = Object.assign(savedValues(d), drafts.get(d.id));
+  const open = openIds.has(d.id);
   const el = document.createElement("article");
   el.className = "card " + d.style;
   const date = d.created_at ? new Date(d.created_at).toLocaleDateString() : "";
@@ -516,45 +549,61 @@ function card(d){
     <div class="meta">
       <span class="status ${esc(d.review_status)}">${esc(STATUS_LABEL[d.review_status] || d.review_status)}</span>
       <span>${esc(date)}</span>
-      ${d.code_switch ? "<span>code-switch</span>" : ""}
+      ${d.code_switch ? "<span>mixed with English</span>" : ""}
       ${d.realism ? `<span>rep rated ${d.realism}/5</span>` : ""}
       ${d.audio_path ? "<span>🎙 recording</span>" : ""}
-      ${d.kind === "excuse" && d.real_reason ? `<span>real reason: ${reasonHtml(d.real_reason)}</span>` : ""}
+      <span class="unsaved changed"></span>
     </div>
-    <textarea class="obj" dir="rtl" maxlength="500" aria-label="Objection">${esc(d.text_ar)}</textarea>
+    <div class="obj-view" ${open ? "hidden" : ""}>${esc(v.text_ar)}</div>
+    <div class="facts" ${open ? "hidden" : ""}>
+      <span dir="auto">${esc(v.product || "(no product)")}</span>
+      <span>${esc(STYLE_LABEL[v.style] || v.style)}</span>
+      <span>${esc(KIND_LABEL[v.kind] || v.kind)}${v.kind === "excuse" && v.real_reason ? ": " + reasonHtml(v.real_reason) : ""}</span>
+      ${v.context ? `<span dir="auto">${esc(v.context)}</span>` : ""}
+      ${v.trainer_realism ? `<span>your rating ${v.trainer_realism}/5</span>` : ""}
+      ${v.trainer_note ? `<span dir="auto">note: ${esc(v.trainer_note)}</span>` : ""}
+    </div>
     ${d.audio_path ? `<div class="audio-row"><button type="button" class="play">▶ Play the rep's recording</button></div>` : ""}
-    <label class="f">Product
-      <input type="text" class="product" maxlength="80" value="${esc(d.product)}" placeholder="Product name, or General">
-    </label>
-    <div class="grid">
-      <label class="f">Social Style
-        <select class="style">${STYLES.map(s=>`<option value="${s}" ${s===d.style?"selected":""}>${STYLE_LABEL[s]}</option>`).join("")}</select>
-      </label>
-      <label class="f">What the doctor said
-        <select class="kind">${KINDS.map(k=>`<option value="${k}" ${k===(d.kind||"objection")?"selected":""}>${KIND_LABEL[k]}</option>`).join("")}</select>
-      </label>
-    </div>
-    <label class="f">Context
-      <input type="text" class="context" maxlength="120" value="${esc(d.context)}">
-    </label>
     ${d.rebuttal ? `<div class="repline">Rep's answer: <span class="ar">${esc(d.rebuttal)}</span>${d.outcome ? ` · <b>${OUTCOME_LABEL[d.outcome]}</b>` : ""}</div>` : ""}
-    <div class="grid">
-      <label class="f">Your realism rating
-        <span class="stars">${starsHtml(d.trainer_realism)}</span>
+    <div class="edit-fields" ${open ? "" : "hidden"}>
+      <label class="f">What the doctor said (keep the Iraqi dialect)
+        <textarea class="obj" dir="rtl" maxlength="500">${esc(v.text_ar)}</textarea>
       </label>
-      <label class="f">Note
-        <input type="text" class="note" maxlength="300" value="${esc(d.trainer_note)}" placeholder="Why approved or rejected">
+      <label class="f">Product
+        <input type="text" class="product" maxlength="80" list="productNames" autocomplete="off" value="${esc(v.product)}" placeholder="Product name, or General">
       </label>
+      <div class="grid">
+        <label class="f">Social Style
+          <select class="style">${STYLES.map(s=>`<option value="${s}" ${s===v.style?"selected":""}>${STYLE_LABEL[s]}</option>`).join("")}</select>
+        </label>
+        <label class="f">Kind of remark
+          <select class="kind">${KINDS.map(k=>`<option value="${k}" ${k===v.kind?"selected":""}>${KIND_LABEL[k]}</option>`).join("")}</select>
+        </label>
+        <label class="f reason-row" ${v.kind === "excuse" ? "" : "hidden"}>Real reason
+          <select class="reason"><option value="">Not given</option>${Object.keys(REASON_LABEL).map(r=>`<option value="${r}" ${r===v.real_reason?"selected":""}>${REASON_LABEL[r]}</option>`).join("")}</select>
+        </label>
+        <label class="f">Context
+          <input type="text" class="context" maxlength="120" value="${esc(v.context)}">
+        </label>
+        <div class="f-group"><span class="hint-line">Your realism rating</span>
+          <span class="stars">${starsHtml(v.trainer_realism)}</span>
+        </div>
+        <label class="f">Note
+          <input type="text" class="note" maxlength="300" value="${esc(v.trainer_note)}" placeholder="Why approved or rejected">
+        </label>
+      </div>
     </div>
     <div class="actions">
       <span class="saved" aria-live="polite"></span>
+      <button type="button" data-act="edit" aria-expanded="${open}">${open ? "Close" : "Edit"}</button>
       ${d.review_status !== "pending" ? `<button type="button" data-act="pending">Back to review</button>` : ""}
       <button type="button" data-act="save">Save changes</button>
       ${d.review_status !== "rejected" ? `<button type="button" class="reject" data-act="rejected" title="${d.audio_path ? "Rejecting also deletes the recording" : ""}">Reject</button>` : ""}
       ${d.review_status !== "approved" ? `<button type="button" class="approve" data-act="approved">Approve</button>` : ""}
     </div>`;
 
-  const play = el.querySelector(".play");
+  const q = sel => el.querySelector(sel);
+  const play = q(".play");
   if(play) play.addEventListener("click", async () => {
     play.disabled = true; play.textContent = "Loading…";
     let res;
@@ -565,43 +614,69 @@ function card(d){
     play.replaceWith(audio);
   });
 
-  let realism = d.trainer_realism;
+  let realism = v.trainer_realism;
+  const mark = () => {
+    const dirty = drafts.has(d.id);
+    q(".changed").textContent = dirty ? "Unsaved changes" : "";
+    q('[data-act="save"]').hidden = !dirty;
+    q(".reason-row").hidden = q(".kind").value !== "excuse";
+    showUnsaved();
+  };
+  const keep = () => {
+    const kind = q(".kind").value;
+    setDraft(d, {
+      text_ar: q(".obj").value.trim(), product: q(".product").value.trim().replace(/\s+/g, " "), style: q(".style").value, kind,
+      real_reason: kind === "excuse" ? (q(".reason").value || null) : null,
+      context: q(".context").value.trim(), trainer_note: q(".note").value.trim(), trainer_realism: realism,
+    });
+    q(".saved").textContent = "";
+    mark();
+  };
+  q(".edit-fields").addEventListener("input", keep);
   el.querySelectorAll(".star").forEach(s => s.addEventListener("click", () => {
     const n = Number(s.dataset.n);
     realism = realism === n ? null : n;
     el.querySelectorAll(".star").forEach(x => x.dataset.on = String((realism||0) >= Number(x.dataset.n)));
+    keep();
   }));
+  mark();
 
-  el.querySelector(".actions").addEventListener("click", async e => {
+  q(".actions").addEventListener("click", async e => {
     const btn = e.target.closest("button[data-act]");
     if(!btn) return;
-    const patch = {action:"review", id:d.id};
-    const text = el.querySelector(".obj").value.trim();
-    const context = el.querySelector(".context").value.trim();
-    const note = el.querySelector(".note").value.trim();
-    const style = el.querySelector(".style").value;
-    const kind = el.querySelector(".kind").value;
-    const product = el.querySelector(".product").value.trim().replace(/\s+/g, " ");
-    if(product !== (d.product || "")) patch.product = product;
-    if(kind !== (d.kind || "objection")) patch.kind = kind;
-    if(text !== d.text_ar) patch.text_ar = text;
-    if(context !== d.context) patch.context = context;
-    if(note !== (d.trainer_note || "")) patch.trainer_note = note;
-    if(style !== d.style) patch.style = style;
-    if(realism !== d.trainer_realism) patch.trainer_realism = realism;
-    if(btn.dataset.act !== "save") patch.status = btn.dataset.act;
-    if(Object.keys(patch).length === 2){ el.querySelector(".saved").textContent = "No changes."; return; }
-    el.querySelectorAll("button").forEach(b => b.disabled = true);
+    const act = btn.dataset.act;
+    if(act === "edit"){
+      if(open) openIds.delete(d.id); else openIds.add(d.id);
+      const fresh = card(d);
+      el.replaceWith(fresh);
+      fresh.querySelector(open ? '[data-act="edit"]' : ".obj").focus();
+      return;
+    }
+    const sent = Object.assign({}, drafts.get(d.id));
+    // Approving sends everything on the card: the rep may have edited the entry since this page
+    // loaded, and only the wording the trainer saw may be approved.
+    const patch = Object.assign({action:"review", id:d.id}, act === "approved" ? savedValues(d) : {}, sent);
+    // The server accepts a real reason only together with the kind.
+    if("real_reason" in patch) patch.kind = sent.kind || d.kind || "objection";
+    if(act !== "save") patch.status = act;
+    const controls = [...el.querySelectorAll("button,input,select,textarea")];
+    controls.forEach(x => x.disabled = true);
     let res;
     try{ res = await call("POST", patch); }catch(err){ res = {ok:false, json:{error:"No connection. Try again."}}; }
-    el.querySelectorAll("button").forEach(b => b.disabled = false);
+    controls.forEach(x => x.disabled = false);
     if(!res.ok){
-      el.querySelector(".saved").textContent = "";
-      $("boardErr").textContent = res.json.error || "Could not save. Try again.";
+      const msg = res.json.error || "Could not save. Try again.";
+      q(".saved").textContent = ""; $("boardErr").textContent = msg;
+      if(el.isConnected){ let box = q(".card-err"); if(!box){ box = document.createElement("div"); box.className = "err card-err"; el.appendChild(box); } box.textContent = msg; }
       return;
     }
     $("boardErr").textContent = "";
+    // Drop only what was sent: a redrawn copy of this card may hold newer edits.
+    const left = Object.assign({}, drafts.get(d.id));
+    Object.keys(sent).forEach(k => { if(left[k] === sent[k]) delete left[k]; });
     Object.assign(d, res.json.objection);
+    setDraft(d, Object.assign(savedValues(d), left));
+    if(!drafts.has(d.id)) openIds.delete(d.id);
     render();
   });
   return el;
@@ -642,7 +717,14 @@ $("reportPrint").addEventListener("click", () => { $("report").open = true; wind
 $("kindFilter").addEventListener("change", render);
 $("search").addEventListener("input", render);
 $("exportBtn").addEventListener("click", exportCsv);
-$("lockBtn").addEventListener("click", () => { storeKey(""); key = ""; docs = []; $("keyInput").value = ""; $("board").hidden = true; $("keyForm").hidden = false; });
+$("lockBtn").addEventListener("click", () => {
+  if(drafts.size && !window.confirm(`${drafts.size} ${drafts.size === 1 ? "entry has" : "entries have"} unsaved changes. Lock and lose them?`)) return;
+  drafts.clear(); openIds.clear();
+  storeKey(""); key = ""; docs = []; $("keyInput").value = ""; $("board").hidden = true; $("keyForm").hidden = false;
+});
+window.addEventListener("beforeunload", e => { if(drafts.size){ e.preventDefault(); e.returnValue = ""; } });
+// On a phone the table would push the entries to review far down.
+if(window.matchMedia("(max-width:620px)").matches) $("matrix").open = false;
 
 const saved = readKey();
 if(saved) open(saved);

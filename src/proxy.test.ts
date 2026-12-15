@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest'
+import nextConfig from '../next.config'
 import { NextRequest } from 'next/server'
 import { proxy } from './proxy'
 import { config } from './proxy'
@@ -50,6 +51,12 @@ it('serves the workshop objection bank page and its API without a session', () =
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/api/objections' })).toBe(false)
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/objections-trainer.html' })).toBe(false)
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/api/objections/trainer' })).toBe(false)
+})
+it('sends the short Objection Bank addresses to their pages instead of the login', async () => {
+  expect(await nextConfig.redirects!()).toEqual([
+    { source: '/objections', destination: '/objections.html', permanent: false },
+    { source: '/objections-trainer', destination: '/objections-trainer.html', permanent: false },
+  ])
 })
 it('lets anyone open a certificate check page, while other pages still need a session', async () => {
   mocks.createServerClient.mockReturnValue({ auth: { getClaims: async () => ({ data: null }) } })

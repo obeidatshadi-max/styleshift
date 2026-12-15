@@ -14,6 +14,14 @@ export const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   serverExternalPackages: ['@opentelemetry/api'],
   poweredByHeader: false,
+  // The Objection Bank pages are static files. People type the address without ".html",
+  // which would otherwise land on the login page.
+  async redirects() {
+    return [
+      { source: '/objections', destination: '/objections.html', permanent: false },
+      { source: '/objections-trainer', destination: '/objections-trainer.html', permanent: false },
+    ]
+  },
   async headers() {
     return [{ source: '/:path*', headers: SECURITY_HEADERS }]
   },

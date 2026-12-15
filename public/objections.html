@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="StyleShift Iraqi Objection Bank: live capture of real pharma objections in Iraqi dialect, by Social Style, for the StyleShift workshop.">
+<meta name="description" content="StyleShift Iraqi Objection Bank: reps record what doctors really say, in Iraqi dialect.">
 <meta name="robots" content="noindex">
 <title>Iraqi Objection Bank · StyleShift</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -145,103 +145,134 @@ button.mic[data-state="working"]{opacity:.6;cursor:default}
 .product-row input{flex:1;min-width:200px}
 .badge.product{background:var(--ink);color:var(--paper);text-transform:none;letter-spacing:0}
 .keep-audio .ar{display:block;direction:rtl;text-align:right;font-family:'Tajawal',sans-serif;color:var(--ink-soft)}
+/* Collection layout (2026-12-15): bilingual page, thumb-size targets, saved message. */
+html[lang="ar"] body, html[lang="ar"] button, html[lang="ar"] .style-pill, html[lang="ar"] button.submit, html[lang="ar"] button.mic{font-family:'Tajawal','Libre Franklin',sans-serif}
+html[lang="ar"] h1, html[lang="ar"] .col-title{font-family:'Tajawal',sans-serif}
+html[lang="ar"] .badge{letter-spacing:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.lang{border:1.5px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;min-height:44px;min-width:64px;padding:6px 14px;font-size:.85rem;font-weight:600;cursor:pointer}
+.style-pill,.choice,button.mic,button.submit{min-height:44px}
+.choice{align-items:center}
+.check{min-height:44px}
+.check input,.keep-audio input{width:20px;height:20px;flex:none}
+.tip{font-size:.82rem;line-height:1.55;color:var(--ink);background:var(--analytical-soft);border-radius:9px;padding:9px 11px;margin:0}
+.req{color:var(--driver)}
+.form-title{font-weight:700;margin:0}
+.msgs{flex:1;min-width:180px}
+.ok-msg{font-size:.9rem;font-weight:600;color:var(--amiable);min-height:1em}
+.submit-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+button.submit{min-width:130px;font-size:1rem}
+button.ghost{min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:600;font-size:.85rem;cursor:pointer}
+button.ghost.danger{color:var(--driver);border-color:var(--driver)}
+.card-actions{display:flex;gap:8px;flex-wrap:wrap}
+.badge.reviewed{background:var(--amiable-soft);color:var(--amiable)}
+.badge.closed{background:var(--line);color:var(--ink-soft)}
+.star{min-width:36px;min-height:40px;font-size:1.25rem}
+.rebuttal{unicode-bidi:plaintext}
+@media (max-width:520px){.board.has-entries .col.empty{display:none} button.submit{flex:1}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="page">
-    <a class="brand" href="/">StyleShift</a>
-    <h1>Iraqi Objection Bank</h1>
-    <p class="sub">Private clinic visits. Use it in the Social Style workshop and after it. Start with the product, then write down what the doctor said in Iraqi dialect: real objections, false objections, interest signs and comments. Then tag the style and note what you said back. Other reps don't see your entries; only you (on this phone or browser) and the workshop trainer do.</p>
-    <div class="status-line"><span class="dot off" id="statusDot"></span><span id="statusText">Connecting…</span></div>
+    <div class="top">
+      <a class="brand" href="/">StyleShift</a>
+      <button type="button" class="lang" id="langBtn"></button>
+    </div>
+    <h1 data-t="title"></h1>
+    <p class="sub" data-t="intro"></p>
+    <div class="status-line"><span class="dot off" id="statusDot"></span><span id="statusText"></span></div>
   </header>
 
-  <form class="add" id="addForm">
+  <form class="add" id="addForm" novalidate>
+    <p class="form-title" id="formTitle" hidden></p>
 
     <div>
-      <label class="choice-label" for="product">Product <span class="ar">اسم المنتج</span></label>
+      <label class="choice-label" for="objText"><span data-t="words"></span> <span class="req" aria-hidden="true">*</span></label>
+      <p class="tip" id="wordsTip" data-t="wordsTip"></p>
+      <textarea class="ar" id="objText" maxlength="500" dir="rtl" style="width:100%;margin-top:8px" aria-describedby="wordsTip"
+        placeholder="مثلاً: والله هذا الدوا غالي، والمريض ما يگدر يشتريه..."></textarea>
+      <div class="voice-row" id="voiceRow" style="margin-top:8px" hidden>
+        <button type="button" class="mic" id="micBtn" data-state="idle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          <span id="micLabel"></span>
+        </button>
+        <span class="voice-status" id="voiceStatus" aria-live="polite"></span>
+      </div>
+      <label class="keep-audio" id="keepAudioRow" style="margin-top:8px" hidden>
+        <input type="checkbox" id="keepAudio">
+        <span data-t="keepAudio"></span>
+      </label>
+    </div>
+
+    <div>
+      <label class="choice-label" for="product"><span data-t="product"></span> <span class="req" aria-hidden="true">*</span></label>
       <div class="product-row">
-        <input type="text" id="product" maxlength="80" list="productList" autocomplete="off" placeholder="Brand name, e.g. the product you detailed">
-        <button type="button" class="choice" id="generalBtn">No product <span class="ar">بدون منتج</span></button>
+        <input type="text" id="product" maxlength="80" list="productList" autocomplete="off" dir="auto" data-p="productPh" aria-describedby="productHint">
+        <button type="button" class="choice" id="generalBtn" data-t="noProduct"></button>
       </div>
       <datalist id="productList"></datalist>
-      <span class="hint">Write it the same way every time so the trainer can group it. Past names show as you type.</span>
+      <span class="hint" id="productHint" data-t="productHint"></span>
     </div>
 
     <div>
-      <span class="hint" style="display:block;margin-bottom:6px;font-weight:600;color:var(--ink)">Social Style</span>
-      <div class="styles-row" id="stylesRow">
-        <button type="button" class="style-pill" data-style="driver">Driver</button>
-        <button type="button" class="style-pill" data-style="expressive">Expressive</button>
-        <button type="button" class="style-pill" data-style="amiable">Amiable</button>
-        <button type="button" class="style-pill" data-style="analytical">Analytical</button>
-        <button type="button" class="style-pill" data-style="unverified" title="Not sure which style raised it">Unverified</button>
-      </div>
-    </div>
-
-    <div>
-      <span class="choice-label">What did the doctor say? <span class="ar">شنو گال الدكتور؟</span></span>
+      <span class="choice-label"><span data-t="kindQ"></span> <span class="req" aria-hidden="true">*</span></span>
       <div class="choice-row" id="kindRow">
-        <button type="button" class="choice" data-kind="objection">Real objection <span class="ar">اعتراض حقيقي</span></button>
-        <button type="button" class="choice" data-kind="excuse">False objection (not the real reason) <span class="ar">اعتراض غير حقيقي</span></button>
-        <button type="button" class="choice" data-kind="interest">Interest sign <span class="ar">علامة اهتمام</span></button>
-        <button type="button" class="choice" data-kind="comment">Comment <span class="ar">تعليق</span></button>
+        <button type="button" class="choice" data-kind="objection" data-t="kind.objection"></button>
+        <button type="button" class="choice" data-kind="excuse" data-t="kind.excuse"></button>
+        <button type="button" class="choice" data-kind="interest" data-t="kind.interest"></button>
+        <button type="button" class="choice" data-kind="comment" data-t="kind.comment"></button>
       </div>
     </div>
 
     <div id="reasonBlock" hidden>
-      <span class="choice-label">What was the real reason? (optional) <span class="ar">شنو السبب الحقيقي؟</span></span>
+      <span class="choice-label" data-t="reasonQ"></span>
       <div class="choice-row" id="reasonRow">
-        <button type="button" class="choice" data-reason="price">Price <span class="ar">السعر</span></button>
-        <button type="button" class="choice" data-reason="no_time">No time <span class="ar">ما عنده وقت</span></button>
-        <button type="button" class="choice" data-reason="other_company">Uses another company <span class="ar">يتعامل ويه شركة ثانية</span></button>
-        <button type="button" class="choice" data-reason="no_trust">Doesn't trust it <span class="ar">ما يثق بيه</span></button>
-        <button type="button" class="choice" data-reason="not_sure">Not sure <span class="ar">مو متأكد</span></button>
+        <button type="button" class="choice" data-reason="price" data-t="reason.price"></button>
+        <button type="button" class="choice" data-reason="no_time" data-t="reason.no_time"></button>
+        <button type="button" class="choice" data-reason="other_company" data-t="reason.other_company"></button>
+        <button type="button" class="choice" data-reason="no_trust" data-t="reason.no_trust"></button>
+        <button type="button" class="choice" data-reason="not_sure" data-t="reason.not_sure"></button>
       </div>
     </div>
 
-    <label class="field">
-      What the doctor said, in his own words (Iraqi dialect)
-      <textarea class="ar" id="objText" maxlength="500" placeholder="مثلاً: هذا الدواء غالي وما راح يوصينا بيه المدير..." dir="rtl"></textarea>
-    </label>
-    <div class="voice-row" id="voiceRow" hidden>
-      <button type="button" class="mic" id="micBtn" data-state="idle" aria-live="polite">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-        <span id="micLabel">Record instead</span>
-      </button>
-      <span class="voice-status" id="voiceStatus">Say it as the doctor said it, in the doctor's tone. We turn it into text.</span>
+    <div>
+      <span class="choice-label"><span data-t="styleQ"></span> <span class="req" aria-hidden="true">*</span></span>
+      <div class="styles-row" id="stylesRow">
+        <button type="button" class="style-pill" data-style="driver" data-t="style.driver"></button>
+        <button type="button" class="style-pill" data-style="expressive" data-t="style.expressive"></button>
+        <button type="button" class="style-pill" data-style="amiable" data-t="style.amiable"></button>
+        <button type="button" class="style-pill" data-style="analytical" data-t="style.analytical"></button>
+        <button type="button" class="style-pill" data-style="unverified" data-t="style.unverified"></button>
+      </div>
     </div>
-    <label class="keep-audio" id="keepAudioRow" hidden>
-      <input type="checkbox" id="keepAudio">
-      <span>Keep my voice recording too. The workshop trainer can listen to it and use it in StyleShift training. Leave this off to save only the text.
-        <span class="ar">احتفظ بتسجيل صوتي أيضاً. المدرب يگدر يسمعه ويستخدمه بتدريب StyleShift. إذا ما تأشر، ينحفظ النص بس.</span></span>
-    </label>
 
     <div class="two-col">
-      <label class="field">
-        Situation (specialty / moment)
-        <input type="text" id="context" maxlength="120" placeholder="e.g. cardiology, first visit">
+      <label class="field"><span data-t="context"></span>
+        <input type="text" id="context" maxlength="120" dir="auto" data-p="contextPh">
       </label>
-      <label class="field">
-        What you said back (optional)
-        <input type="text" id="rebuttal" maxlength="300" placeholder="Short line, any language">
+      <label class="field"><span data-t="rebuttal"></span>
+        <input type="text" id="rebuttal" maxlength="300" dir="auto" data-p="rebuttalPh">
       </label>
     </div>
 
     <div id="outcomeBlock" hidden>
-      <span class="choice-label">Did it work? (optional) <span class="ar">نفع الرد؟</span></span>
+      <span class="choice-label" data-t="outcomeQ"></span>
       <div class="choice-row" id="outcomeRow">
-        <button type="button" class="choice" data-outcome="yes">Yes <span class="ar">إي</span></button>
-        <button type="button" class="choice" data-outcome="a_little">A little <span class="ar">شوية</span></button>
-        <button type="button" class="choice" data-outcome="no">No <span class="ar">لا</span></button>
+        <button type="button" class="choice" data-outcome="yes" data-t="yes"></button>
+        <button type="button" class="choice" data-outcome="a_little" data-t="aLittle"></button>
+        <button type="button" class="choice" data-outcome="no" data-t="no"></button>
       </div>
     </div>
 
-    <div class="row-end">
-      <label class="check"><input type="checkbox" id="codeSwitch"> mixes English/MSA pharma terms mid-sentence</label>
-      <div style="display:flex;align-items:center;gap:12px">
-        <span class="err" id="formErr" role="alert"></span>
-        <button type="submit" class="submit" id="submitBtn">Add to board</button>
+    <label class="check"><input type="checkbox" id="codeSwitch"> <span data-t="codeSwitch"></span></label>
+
+    <div class="submit-row">
+      <button type="submit" class="submit" id="submitBtn"></button>
+      <button type="button" class="ghost" id="cancelEdit" data-t="cancelEdit" hidden></button>
+      <div class="msgs">
+        <div class="err" id="formErr" role="alert"></div>
+        <div class="ok-msg" id="savedMsg" role="status"></div>
       </div>
     </div>
   </form>
@@ -251,290 +282,443 @@ button.mic[data-state="working"]{opacity:.6;cursor:default}
 
 <script>
 const STYLES = ["driver","expressive","amiable","analytical","unverified"];
-const STYLE_LABEL = {driver:"Driver",expressive:"Expressive",amiable:"Amiable",analytical:"Analytical",unverified:"Unverified"};
-const EXAMPLES = {
-  driver: {text_ar:"خلص، وريني الأرقام بس. ما عندي وكت لسوالف.", context:"first meeting, time pressure", rebuttal:"Led with the one number that mattered, skipped the intro."},
-  expressive: {text_ar:"زين حبيبي بس شوف، كلشي جديد أوله صعب، خلينا نفكر فيها.", context:"new protocol adoption", rebuttal:"Agreed enthusiasm, asked her to co-present to peers."},
-  amiable: {text_ar:"ما أريد أخالف رأي الدكتور الثاني، خلي نشوف شرايهم هم.", context:"peer-influenced decision", rebuttal:"Offered a joint call with the peer he trusted."},
-  analytical: {text_ar:"وين الدراسة الأصلية؟ هذا الملخص ما يكفي.", context:"evidence request", rebuttal:"Sent the primary study, not just the leave-behind."}
-};
-const API = "/api/objections";
-const KEY_STORE = "objection-bank-key";
-
-let selectedStyle = null;
-let selectedKind = null, selectedReason = null, selectedOutcome = null;
-const KIND_LABEL = {objection:"Real objection", excuse:"False objection", interest:"Interest sign", comment:"Comment"};
-const REASON_LABEL = {price:"price", no_time:"no time", other_company:"uses another company", no_trust:"doesn't trust it", not_sure:"not sure"};
-const OUTCOME_LABEL = {yes:"Worked", a_little:"Worked a little", no:"Did not work"};
-let liveDocs = [];
+const API = "/api/objections", VOICE_API = "/api/objections/transcribe", AUDIO_API = "/api/objections/audio";
+const KEY_STORE = "objection-bank-key", LANG_STORE = "objection-bank-lang", DRAFT_STORE = "objection-bank-draft";
 const $ = id => document.getElementById(id);
 
+const TEXT = {
+  ar: {
+    title:"بنك الاعتراضات العراقي",
+    intro:"سجّل ما يقوله الأطباء في الزيارات، بلهجتهم العراقية كما هي. سنستخدم هذه العبارات لاحقاً ليفهم الطبيب الذكي اللهجة العراقية ويتحدث بها. لا يرى إدخالاتك إلا أنت (على هذا الجهاز) والمدرب.",
+    connecting:"جارٍ الاتصال…", connected:"متصل. إدخالاتك محفوظة.", offline:"تعذّر الاتصال. ما تكتبه يبقى على هذا الجهاز. حدّث الصفحة للمحاولة مجدداً.",
+    product:"اسم المنتج", productPh:"الاسم التجاري للمنتج", noProduct:"بدون منتج",
+    productHint:"اكتبه بالطريقة نفسها كل مرة. يبقى مكتوباً للإدخال التالي.",
+    words:"ماذا قال الطبيب؟ اكتبه كما قاله",
+    wordsTip:"اكتب الكلام باللهجة العراقية كما سمعته، ولا تحوّله إلى الفصحى ولا تصحّحه. لا تذكر اسم الطبيب أو المريض أو العيادة.",
+    record:"سجّل بصوتك", recordAgain:"سجّل من جديد", stop:"إيقاف", writing:"جارٍ التحويل إلى نص…",
+    vIdle:"قل الجملة كما قالها الطبيب وبنبرته، ونحوّلها إلى نص.",
+    vRecording:"جارٍ التسجيل… اضغط إيقاف عند الانتهاء (دقيقة واحدة كحد أقصى).",
+    vWorking:"نحوّل صوتك إلى نص…", vBlocked:"الميكروفون محظور. اسمح به من إعدادات المتصفح أو اكتب الجملة.",
+    vEmpty:"لم نسمع كلاماً. حاول مجدداً.", vNoNet:"لا يوجد اتصال. حاول مجدداً أو اكتب الجملة.",
+    vFail:"تعذّر تحويل التسجيل إلى نص. حاول مجدداً أو اكتب الجملة.", vLimit:"تسجيلات كثيرة الآن. انتظر بضع دقائق أو اكتب الجملة.",
+    vOff:"التسجيل غير متاح حالياً. اكتب الجملة من فضلك.",
+    vCheck:"راجع النص: التحويل الآلي قد يغيّر اللهجة إلى الفصحى. أعد الكلمات كما قالها الطبيب.",
+    vKept:"حُفظ تسجيلك الصوتي أيضاً.", vNotKept:"حُفظ النص، لكن تعذّر حفظ التسجيل الصوتي.",
+    keepAudio:"احتفظ بتسجيلي الصوتي أيضاً. يمكن للمدرب سماعه واستخدامه في تدريب StyleShift. إذا تركت هذا الخيار فارغاً يُحفظ النص فقط.",
+    kindQ:"ما نوع هذا الكلام؟",
+    "kind.objection":"اعتراض حقيقي","kind.excuse":"اعتراض غير حقيقي (حجة)","kind.interest":"علامة اهتمام","kind.comment":"تعليق",
+    reasonQ:"ما السبب الحقيقي؟ (اختياري)",
+    "reason.price":"السعر","reason.no_time":"لا وقت لديه","reason.other_company":"يتعامل مع شركة أخرى","reason.no_trust":"لا يثق بالمنتج","reason.not_sure":"لست متأكداً",
+    styleQ:"أسلوب الطبيب",
+    "style.driver":"المسيطر Driver","style.expressive":"التعبيري Expressive","style.amiable":"الودود Amiable","style.analytical":"التحليلي Analytical","style.unverified":"لست متأكداً",
+    context:"الموقف (اختياري)", contextPh:"مثلاً: قلبية، أول زيارة", rebuttal:"بماذا أجبت؟ (اختياري)", rebuttalPh:"جملة قصيرة كما قلتها",
+    outcomeQ:"هل نفع الرد؟ (اختياري)", yes:"نعم", aLittle:"قليلاً", no:"لا",
+    codeSwitch:"خلط الطبيب كلمات إنجليزية مع العراقي",
+    add:"احفظ", saving:"جارٍ الحفظ…", saveEdit:"احفظ التعديل", cancelEdit:"إلغاء التعديل", editing:"تعديل إدخال محفوظ",
+    saved:"✓ تم الحفظ. يمكنك إضافة عبارة أخرى.", editSaved:"✓ حُفظ التعديل.", deleted:"✓ حُذف الإدخال.", draftBack:"استعدنا ما كتبته ولم تحفظه.",
+    eProduct:"اكتب اسم المنتج، أو اضغط «بدون منتج».", eWords:"اكتب ما قاله الطبيب.", eKind:"اختر نوع الكلام.", eStyle:"اختر أسلوب الطبيب، أو «لست متأكداً».",
+    eRecording:"أوقف التسجيل وانتظر النص قبل المتابعة.",
+    eSave:"لم يُحفظ التغيير. حاول مجدداً.", eNoNet:"لا يوجد اتصال. لم يُحفظ بعد، وما كتبته باقٍ هنا.", eLimit:"إدخالات كثيرة الآن. انتظر بضع دقائق ثم حاول مجدداً.",
+    eLocked:"راجع المدرب هذا الإدخال، فلا يمكن تغييره.",
+    edit:"تعديل", del:"حذف", delSure:"تأكيد الحذف", approved:"اعتمده المدرب", closed:"راجعه المدرب",
+    example:"مثال", mixed:"مختلط", reply:"الرد:", worked:"نفع", workedLittle:"نفع قليلاً", notWorked:"لم ينفع",
+    realism:"مدى واقعية العبارة", star:n=>`الواقعية ${n} من 5`, emptyUnverified:"إن لم تعرف أسلوب الطبيب فاختر «لست متأكداً»، ويصنّفه المدرب لاحقاً."
+  },
+  en: {
+    title:"Iraqi Objection Bank",
+    intro:"Record what doctors say in your visits, in their own Iraqi dialect. Later we will use these lines so the AI doctor understands and speaks Iraqi. Only you (on this device) and the trainer see your entries.",
+    connecting:"Connecting…", connected:"Connected. Your entries are saved.", offline:"Can't connect. What you type stays on this device. Refresh the page to try again.",
+    product:"Product", productPh:"Brand name", noProduct:"No product",
+    productHint:"Write it the same way every time. It stays filled for your next entry.",
+    words:"What did the doctor say? Write it as it was said",
+    wordsTip:"Write it in Iraqi dialect exactly as you heard it. Don't turn it into formal Arabic and don't correct it. Leave out the names of the doctor, the patient and the clinic.",
+    record:"Record it", recordAgain:"Record again", stop:"Stop", writing:"Writing it down…",
+    vIdle:"Say the line as the doctor said it, in the same tone. We turn it into text.",
+    vRecording:"Recording… tap Stop when done (max 1 minute).",
+    vWorking:"Turning your voice into text…", vBlocked:"Microphone blocked. Allow it in the browser settings, or type the line.",
+    vEmpty:"We heard no speech. Try again.", vNoNet:"No connection. Try again or type it.",
+    vFail:"Could not turn it into text. Try again or type it.", vLimit:"Too many recordings right now. Wait a few minutes or type it.",
+    vOff:"Voice is not available right now. Please type the line.",
+    vCheck:"Check the text: the computer may change dialect into formal Arabic. Put the words back as the doctor said them.",
+    vKept:"Your voice recording was saved too.", vNotKept:"The text is saved, but the recording could not be kept.",
+    keepAudio:"Keep my voice recording too. The trainer can listen to it and use it in StyleShift training. Leave this off to save only the text.",
+    kindQ:"What kind of remark was it?",
+    "kind.objection":"Real objection","kind.excuse":"False objection (an excuse)","kind.interest":"Interest sign","kind.comment":"Comment",
+    reasonQ:"What was the real reason? (optional)",
+    "reason.price":"Price","reason.no_time":"No time","reason.other_company":"Uses another company","reason.no_trust":"Doesn't trust it","reason.not_sure":"Not sure",
+    styleQ:"The doctor's Social Style",
+    "style.driver":"Driver","style.expressive":"Expressive","style.amiable":"Amiable","style.analytical":"Analytical","style.unverified":"Not sure",
+    context:"Situation (optional)", contextPh:"e.g. cardiology, first visit", rebuttal:"What did you answer? (optional)", rebuttalPh:"Short line, as you said it",
+    outcomeQ:"Did your answer work? (optional)", yes:"Yes", aLittle:"A little", no:"No",
+    codeSwitch:"The doctor mixed English words with Iraqi",
+    add:"Save", saving:"Saving…", saveEdit:"Save changes", cancelEdit:"Cancel editing", editing:"Editing a saved entry",
+    saved:"✓ Saved. You can add another line.", editSaved:"✓ Changes saved.", deleted:"✓ Entry deleted.", draftBack:"We brought back what you typed but did not save.",
+    eProduct:"Write the product name, or tap No product.", eWords:"Write what the doctor said.", eKind:"Pick what kind of remark it was.", eStyle:"Pick a Social Style, or Not sure.",
+    eRecording:"Stop the recording and wait for the text first.",
+    eSave:"The change was not saved. Try again.", eNoNet:"No connection. Not saved yet; what you typed is still here.", eLimit:"Too many entries right now. Wait a few minutes, then try again.",
+    eLocked:"The trainer already reviewed this entry, so it can't be changed.",
+    edit:"Edit", del:"Delete", delSure:"Confirm delete", approved:"Approved by trainer", closed:"Reviewed by trainer",
+    example:"example", mixed:"mixed", reply:"Reply:", worked:"Worked", workedLittle:"Worked a little", notWorked:"Did not work",
+    realism:"How realistic the line is", star:n=>`Realism ${n} of 5`, emptyUnverified:"Not sure which style? Pick Not sure. The trainer can sort it later."
+  }
+};
+const EXAMPLES = {
+  driver:{text_ar:"خلص، وريني الأرقام بس. ما عندي وكت لسوالف."},
+  expressive:{text_ar:"زين حبيبي بس شوف، كلشي جديد أوله صعب، خلينا نفكر فيها."},
+  amiable:{text_ar:"ما أريد أخالف رأي الدكتور الثاني، خلي نشوف شرايهم هم."},
+  analytical:{text_ar:"وين الدراسة الأصلية؟ هذا الملخص ما يكفي."}
+};
+const OUTCOME_KEY = {yes:"worked", a_little:"workedLittle", no:"notWorked"};
+
+/* Storage may be blocked (private mode): the page still works, it only forgets. */
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+};
 // No accounts: this browser keeps a random secret key, and the board shows only entries added with it.
-function newKey(){ return (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(24)), b=>b.toString(16).padStart(2,"0")).join("")); }
+function newKey(){ return crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(24)), b=>b.toString(16).padStart(2,"0")).join(""); }
 const BOARD_KEY = (()=>{
-  try{
-    let k = localStorage.getItem(KEY_STORE);
-    if(!k || !/^[A-Za-z0-9-]{32,64}$/.test(k)){ k = newKey(); localStorage.setItem(KEY_STORE, k); }
-    return k;
-  }catch(e){ return newKey(); }
+  let k = store.get(KEY_STORE);
+  if(!k || !/^[A-Za-z0-9-]{32,64}$/.test(k)){ k = newKey(); store.set(KEY_STORE, k); }
+  return k;
 })();
 
+let lang = store.get(LANG_STORE) === "en" ? "en" : "ar";
+const t = k => TEXT[lang][k];
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
-function setActivePill(style){
-  selectedStyle = style;
-  document.querySelectorAll(".style-pill").forEach(b=>{ b.dataset.active = (b.dataset.style === style) ? "true" : "false"; });
-}
-$("stylesRow").addEventListener("click", e=>{
-  const btn = e.target.closest(".style-pill");
-  if(btn) setActivePill(btn.dataset.style);
-});
+let liveDocs = [];
+let pick = {style:null, kind:null, reason:null, outcome:null};
+let editId = null;      // the saved entry being changed, or null for a new one
+let parked = null;      // an unsaved new entry, put aside while a saved one is edited
+let statusKey = "connecting";
+const note = {formErr:"", savedMsg:""};
 
-/** Marks the chosen tap in a row; the same tap again clears it (only for optional rows). */
-function markChoice(rowId, attr, value){
-  document.querySelectorAll(`#${rowId} .choice`).forEach(b=>{ b.dataset.active = (b.dataset[attr] === value) ? "true" : "false"; });
+function say(id, key){ note[id] = key; $(id).textContent = key ? t(key) : ""; }
+function setStatus(key){ statusKey = key; $("statusText").textContent = t(key); $("statusDot").classList.toggle("off", key !== "connected"); }
+
+/* ---------- form state and draft ---------- */
+function readForm(){
+  return {product:$("product").value, text_ar:$("objText").value, context:$("context").value, rebuttal:$("rebuttal").value,
+    codeSwitch:$("codeSwitch").checked, ...pick};
 }
-function setKind(kind){
-  selectedKind = kind;
-  if(kind) $("formErr").textContent = "";
-  markChoice("kindRow", "kind", kind);
-  $("reasonBlock").hidden = kind !== "excuse";
-  if(kind !== "excuse"){ selectedReason = null; markChoice("reasonRow", "reason", null); }
+function mark(b, on){ b.dataset.active = String(on); b.setAttribute("aria-pressed", String(on)); }
+function showPicks(){
+  document.querySelectorAll(".style-pill").forEach(b=>mark(b, b.dataset.style === pick.style));
+  document.querySelectorAll("#kindRow .choice").forEach(b=>mark(b, b.dataset.kind === pick.kind));
+  document.querySelectorAll("#reasonRow .choice").forEach(b=>mark(b, b.dataset.reason === pick.reason));
+  document.querySelectorAll("#outcomeRow .choice").forEach(b=>mark(b, b.dataset.outcome === pick.outcome));
+  $("reasonBlock").hidden = pick.kind !== "excuse";
+  $("outcomeBlock").hidden = $("rebuttal").value.trim() === "";
 }
-function setOutcomeVisible(){
-  const show = $("rebuttal").value.trim() !== "";
-  $("outcomeBlock").hidden = !show;
-  if(!show){ selectedOutcome = null; markChoice("outcomeRow", "outcome", null); }
+function writeForm(f){
+  $("product").value = f.product || ""; $("objText").value = f.text_ar || "";
+  $("context").value = f.context || ""; $("rebuttal").value = f.rebuttal || "";
+  $("codeSwitch").checked = !!f.codeSwitch;
+  pick = {style:f.style||null, kind:f.kind||null, reason:f.reason||null, outcome:f.outcome||null};
+  showPicks();
 }
-$("kindRow").addEventListener("click", e=>{ const b = e.target.closest(".choice"); if(b) setKind(b.dataset.kind); });
-$("reasonRow").addEventListener("click", e=>{
-  const b = e.target.closest(".choice"); if(!b) return;
-  selectedReason = selectedReason === b.dataset.reason ? null : b.dataset.reason;
-  markChoice("reasonRow", "reason", selectedReason);
+/** True when the form holds something worth keeping (the product alone stays filled on purpose). */
+function hasContent(f){ return !!(f.text_ar.trim() || f.context.trim() || f.rebuttal.trim() || f.style || f.kind || f.codeSwitch); }
+function saveDraft(){ store.set(DRAFT_STORE, JSON.stringify({form:readForm(), editId, parked})); }
+function restoreDraft(){
+  let d = null;
+  try{ d = JSON.parse(store.get(DRAFT_STORE) || "null"); }catch(e){}
+  if(!d || !d.form) return;
+  const clean = f => ({product:String(f.product||""), text_ar:String(f.text_ar||""), context:String(f.context||""), rebuttal:String(f.rebuttal||""),
+    codeSwitch:!!f.codeSwitch, style:f.style, kind:f.kind, reason:f.reason, outcome:f.outcome});
+  const form = clean(d.form);
+  editId = typeof d.editId === "string" ? d.editId : null;
+  parked = d.parked ? clean(d.parked) : null;
+  writeForm(form);
+  if(hasContent(form)) say("savedMsg", "draftBack");
+  showMode();
+}
+function showMode(){
+  $("formTitle").hidden = $("cancelEdit").hidden = !editId;
+  $("formTitle").textContent = t("editing");
+  $("submitBtn").textContent = t(editId ? "saveEdit" : "add");
+}
+function changed(){ say("formErr", ""); say("savedMsg", ""); showPicks(); saveDraft(); }
+
+$("addForm").addEventListener("input", changed);
+$("stylesRow").addEventListener("click", e=>{ const b = e.target.closest("button"); if(b){ pick.style = b.dataset.style; changed(); } });
+$("kindRow").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  pick.kind = b.dataset.kind;
+  if(pick.kind !== "excuse") pick.reason = null;
+  changed();
 });
-$("outcomeRow").addEventListener("click", e=>{
-  const b = e.target.closest(".choice"); if(!b) return;
-  selectedOutcome = selectedOutcome === b.dataset.outcome ? null : b.dataset.outcome;
-  markChoice("outcomeRow", "outcome", selectedOutcome);
-});
-$("rebuttal").addEventListener("input", setOutcomeVisible);
+// Optional rows: the same tap again clears the choice.
+$("reasonRow").addEventListener("click", e=>{ const b = e.target.closest("button"); if(b){ pick.reason = pick.reason === b.dataset.reason ? null : b.dataset.reason; changed(); } });
+$("outcomeRow").addEventListener("click", e=>{ const b = e.target.closest("button"); if(b){ pick.outcome = pick.outcome === b.dataset.outcome ? null : b.dataset.outcome; changed(); } });
 // "No product" is saved as General, so the trainer can still group those entries.
-$("generalBtn").addEventListener("click", ()=>{ $("product").value = "General"; $("formErr").textContent = ""; });
+$("generalBtn").addEventListener("click", ()=>{ $("product").value = "General"; changed(); });
+
+/** Back to a new entry: the one put aside, or an empty form that keeps the product. */
+function newEntry(){
+  const keepProduct = $("product").value;
+  editId = null;
+  writeForm(parked || {product:keepProduct});
+  parked = null;
+  forgetRecording();
+  setMic("idle", "record", "vIdle");
+  showMode();
+  saveDraft();
+}
+function startEdit(d){
+  if(micBusy()){ say("formErr", "eRecording"); $("micBtn").scrollIntoView({block:"center"}); return; }
+  const now = readForm();
+  if(!editId) parked = hasContent(now) ? now : null;
+  editId = d.id;
+  writeForm({product:d.product, text_ar:d.text_ar, context:d.context, rebuttal:d.rebuttal, codeSwitch:d.code_switch,
+    style:d.style, kind:d.kind, reason:d.real_reason, outcome:d.outcome});
+  forgetRecording();
+  setMic("idle", "record", "vIdle");
+  say("formErr", ""); say("savedMsg", "");
+  showMode();
+  saveDraft();
+  $("addForm").scrollIntoView({block:"start"});
+  $("objText").focus({preventScroll:true});
+}
+$("cancelEdit").addEventListener("click", ()=>{
+  if(micBusy()){ say("formErr", "eRecording"); return; }
+  say("formErr", ""); say("savedMsg", "");
+  newEntry();
+});
+
+/* ---------- board ---------- */
 /** Fills the product suggestions from the names this browser already used. */
 function renderProductList(){
   const seen = new Map();
   liveDocs.forEach(d=>{ const p = (d.product||"").trim(); if(p && !seen.has(p.toLowerCase())) seen.set(p.toLowerCase(), p); });
   $("productList").innerHTML = [...seen.values()].map(p=>`<option value="${escapeHtml(p)}">`).join("");
 }
-
-function escapeHtml(s){
-  return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
-
 function renderBoard(){
   const board = $("board");
   board.innerHTML = "";
-  const byStyle = {driver:[],expressive:[],amiable:[],analytical:[],unverified:[]};
-  liveDocs.forEach(d=>{ if(byStyle[d.style]) byStyle[d.style].push(d); });
+  board.classList.toggle("has-entries", liveDocs.length > 0);
   STYLES.forEach(style=>{
+    const entries = liveDocs.filter(d=>d.style === style);
     const col = document.createElement("div");
-    col.className = "col";
-    const entries = byStyle[style];
-    col.innerHTML = `<div class="col-head"><span class="swatch ${style}"></span><span class="col-title">${STYLE_LABEL[style]}</span><span class="col-count">${entries.length}</span></div>`;
-    if(entries.length === 0 && !EXAMPLES[style]){
-      const note = document.createElement("div");
-      note.className = "empty-note";
-      note.textContent = "Not sure which style said it? Pick Unverified. The trainer can sort it later.";
-      col.appendChild(note);
+    col.className = "col" + (entries.length ? "" : " empty");
+    col.innerHTML = `<div class="col-head"><span class="swatch ${style}"></span><span class="col-title">${t("style."+style)}</span><span class="col-count">${entries.length}</span></div>`;
+    if(entries.length) entries.forEach(d=>col.appendChild(makeCard(d)));
+    else if(EXAMPLES[style]) col.appendChild(makeCard({...EXAMPLES[style], style, isExample:true}));
+    else{
+      const p = document.createElement("div");
+      p.className = "empty-note"; p.textContent = t("emptyUnverified");
+      col.appendChild(p);
     }
-    else if(entries.length === 0) col.appendChild(makeCard({...EXAMPLES[style], style, isExample:true, realism:0}));
-    else entries.forEach(d=>col.appendChild(makeCard(d)));
     board.appendChild(col);
   });
 }
-
 function makeCard(d){
   const card = document.createElement("div");
   card.className = "card " + d.style + (d.isExample ? " example" : "");
-  const canRate = !d.isExample;
-  const stars = [1,2,3,4,5].map(n=>
-    `<button type="button" class="star" data-on="${(d.realism||0) >= n}" data-n="${n}" aria-label="Realism ${n} of 5" ${canRate ? "" : "disabled"}>★</button>`
-  ).join("");
+  if(d.isExample){
+    card.innerHTML = `<div class="obj-text">${escapeHtml(d.text_ar)}</div><div class="meta-line"><span class="badge example">${t("example")}</span></div>`;
+    return card;
+  }
+  const status = d.review_status || "pending";
+  const stars = [1,2,3,4,5].map(n=>`<button type="button" class="star" data-on="${(d.realism||0) >= n}" data-n="${n}" aria-label="${t("star")(n)}">★</button>`).join("");
   card.innerHTML = `
     <div class="obj-text">${escapeHtml(d.text_ar||"")}</div>
     <div class="meta-line">
-      ${d.isExample ? '<span class="badge example">example</span>' : ""}
       ${d.product ? `<span class="badge product">${escapeHtml(d.product)}</span>` : ""}
-      ${!d.isExample && d.kind ? `<span class="badge kind">${KIND_LABEL[d.kind] || ""}${d.kind === "excuse" && d.real_reason ? " · " + REASON_LABEL[d.real_reason] : ""}</span>` : ""}
-      ${d.outcome ? `<span class="badge res-${d.outcome}">${OUTCOME_LABEL[d.outcome]}</span>` : ""}
-      ${d.code_switch ? '<span class="badge switch">code-switch</span>' : ""}
-      ${d.context ? `<span>${escapeHtml(d.context)}</span>` : ""}
-      <span class="stars" title="realism">${stars}</span>
+      ${d.kind ? `<span class="badge kind">${t("kind."+d.kind) || ""}${d.kind === "excuse" && d.real_reason ? " · " + (t("reason."+d.real_reason) || "") : ""}</span>` : ""}
+      ${d.outcome ? `<span class="badge res-${d.outcome}">${t(OUTCOME_KEY[d.outcome])}</span>` : ""}
+      ${d.code_switch ? `<span class="badge switch">${t("mixed")}</span>` : ""}
+      ${status === "approved" ? `<span class="badge reviewed">${t("approved")}</span>` : status === "rejected" ? `<span class="badge closed">${t("closed")}</span>` : ""}
+      ${d.context ? `<span dir="auto">${escapeHtml(d.context)}</span>` : ""}
     </div>
-    ${d.rebuttal ? `<div class="rebuttal"><b>Reply:</b> ${escapeHtml(d.rebuttal)}</div>` : ""}`;
-  if(canRate){
-    card.querySelectorAll(".star").forEach(s=>s.addEventListener("click", async ()=>{
-      const res = await send({action:"rate", id:d.id, realism:Number(s.dataset.n)});
-      if(res.ok){ d.realism = Number(s.dataset.n); renderBoard(); }
-    }));
-  }
+    ${d.rebuttal ? `<div class="rebuttal"><b>${t("reply")}</b> <bdi>${escapeHtml(d.rebuttal)}</bdi></div>` : ""}
+    <div class="stars" role="group" aria-label="${t("realism")}" title="${t("realism")}">${stars}</div>
+    ${status === "pending" ? `<div class="card-actions"><button type="button" class="ghost" data-do="edit">${t("edit")}</button><button type="button" class="ghost danger" data-do="delete">${t("del")}</button></div>` : ""}
+    <div class="err" role="alert"></div>`;
+  const err = card.querySelector(".err");
+  card.querySelectorAll(".star").forEach(s=>s.addEventListener("click", async ()=>{
+    const res = await send({action:"rate", id:d.id, realism:Number(s.dataset.n)});
+    if(res.ok){ d.realism = Number(s.dataset.n); renderBoard(); } else err.textContent = t(res.why);
+  }));
+  const edit = card.querySelector("[data-do=edit]"), del = card.querySelector("[data-do=delete]");
+  if(edit) edit.addEventListener("click", ()=>startEdit(d));
+  if(del) del.addEventListener("click", async ()=>{
+    // Two taps: the first only arms the button, and it disarms by itself.
+    if(!del.dataset.armed){
+      del.dataset.armed = "1"; del.textContent = t("delSure");
+      setTimeout(()=>{ if(del.isConnected && !del.disabled){ delete del.dataset.armed; del.textContent = t("del"); } }, 5000);
+      return;
+    }
+    del.disabled = true;
+    const res = await send({action:"delete", id:d.id});
+    if(!res.ok){
+      del.disabled = false; delete del.dataset.armed; del.textContent = t("del"); err.textContent = t(res.why);
+      return;
+    }
+    liveDocs = liveDocs.filter(x=>x.id !== d.id);
+    if(editId === d.id) newEntry();
+    renderBoard(); renderProductList();
+    say("formErr", ""); say("savedMsg", "deleted");
+  });
   return card;
 }
 
+/* ---------- server ---------- */
 async function send(body){
   try{
     const r = await fetch(API, {method:"POST", headers:{"Content-Type":"application/json","X-Board-Key":BOARD_KEY}, body:JSON.stringify(body)});
     const j = await r.json().catch(()=>({}));
-    if(!r.ok) $("formErr").textContent = j.error || "Could not save — try again.";
-    return {ok:r.ok, json:j};
-  }catch(e){
-    $("formErr").textContent = "No connection — try again.";
-    return {ok:false, json:{}};
-  }
+    return {ok:r.ok, status:r.status, json:j, why: r.ok ? "" : r.status === 429 ? "eLimit" : r.status === 409 ? "eLocked" : "eSave"};
+  }catch(e){ return {ok:false, status:0, json:{}, why:"eNoNet"}; }
 }
-
 async function load(){
   try{
     const r = await fetch(API, {cache:"no-store", headers:{"X-Board-Key":BOARD_KEY}});
     if(!r.ok) throw new Error(String(r.status));
-    const j = await r.json();
-    liveDocs = j.objections || [];
-    $("statusDot").classList.remove("off");
-    $("statusText").textContent = "Connected — your entries are saved.";
+    liveDocs = (await r.json()).objections || [];
+    setStatus("connected");
     renderBoard();
     renderProductList();
-  }catch(e){
-    $("statusDot").classList.add("off");
-    $("statusText").textContent = "Can't reach the board — refresh the page.";
-  }
+  }catch(e){ setStatus("offline"); }
 }
 
 $("addForm").addEventListener("submit", async e=>{
   e.preventDefault();
-  const errEl = $("formErr");
-  errEl.textContent = "";
-  const product = $("product").value.trim().replace(/\s+/g, " ");
-  if(!product){ errEl.textContent = "Write the product name first, or tap No product."; $("product").focus(); return; }
-  if(!selectedStyle){ errEl.textContent = "Pick a Social Style."; return; }
-  if(!selectedKind){ errEl.textContent = "Pick what the doctor said: real objection, false objection, interest sign or comment."; return; }
-  const text_ar = $("objText").value.trim();
-  if(!text_ar){ errEl.textContent = "Write what the doctor said."; return; }
-  const btn = $("submitBtn");
-  btn.disabled = true;
-  const res = await send({
-    action:"add", product, style:selectedStyle, text_ar,
-    context:$("context").value.trim(), rebuttal:$("rebuttal").value.trim(), codeSwitch:$("codeSwitch").checked,
-    kind:selectedKind, realReason:selectedReason, outcome:selectedOutcome
-  });
-  btn.disabled = false;
-  if(!res.ok) return;
-  liveDocs.unshift(res.json.objection);
+  say("formErr", ""); say("savedMsg", "");
+  // Text still on its way from a recording would land in the next entry.
+  if(micBusy()){ say("formErr", "eRecording"); return; }
+  const f = readForm();
+  const product = f.product.trim().replace(/\s+/g, " "), text_ar = f.text_ar.trim();
+  const missing = !text_ar ? ["eWords","objText"] : !product ? ["eProduct","product"] : !f.kind ? ["eKind","kindRow"] : !f.style ? ["eStyle","stylesRow"] : null;
+  if(missing){
+    say("formErr", missing[0]);
+    const el = $(missing[1]);
+    (el.matches("input,textarea") ? el : el.querySelector("button")).focus();
+    return;
+  }
+  const id = editId;
+  const locked = [...$("addForm").elements], was = locked.map(x=>x.disabled);
+  // Nothing can be typed while saving, so nothing typed can be wiped when the form clears.
+  locked.forEach(x=>{ x.disabled = true; });
+  $("submitBtn").textContent = t("saving");
+  const res = await send({action: id ? "edit" : "add", ...(id ? {id} : {}), product, style:f.style, text_ar,
+    context:f.context.trim(), rebuttal:f.rebuttal.trim(), codeSwitch:f.codeSwitch, kind:f.kind, realReason:f.reason, outcome:f.outcome});
+  locked.forEach((x,i)=>{ x.disabled = was[i]; });
+  showMode();
+  if(!res.ok){ say("formErr", res.why); if(res.status === 409) load(); return; }
+  const saved = res.json.objection;
+  if(id) liveDocs = liveDocs.map(d=>d.id === id ? saved : d); else liveDocs.unshift(saved);
+  const clip = voice.lastBlob && $("keepAudio").checked ? voice.lastBlob : null;
+  // The card of the entry being edited can start another edit meanwhile; leave that one alone.
+  if(editId === id) newEntry();
   renderBoard();
   renderProductList();
-  // The product stays filled: a rep usually logs several things about the same product.
-  const keep = voice.lastBlob && $("keepAudio").checked ? voice.lastBlob : null;
-  if(keep) saveRecording(res.json.objection.id, keep);
-  $("objText").value = ""; $("context").value = ""; $("rebuttal").value = ""; $("codeSwitch").checked = false;
-  setActivePill(null);
-  setKind(null);
-  setOutcomeVisible();
-  forgetRecording();
-  setMic("idle", "Record instead", "Say it as the doctor said it, in the doctor's tone. We turn it into text.");
+  say("savedMsg", id ? "editSaved" : "saved");
+  if(clip) saveRecording(saved.id, clip);
 });
 
 /** Uploads the recording the rep agreed to keep. The text entry is already saved either way. */
 async function saveRecording(id, blob){
   const form = new FormData();
   form.append("id", id); form.append("consent", "yes"); form.append("audio", blob);
-  try{
-    const r = await fetch(AUDIO_API, {method:"POST", headers:{"X-Board-Key":BOARD_KEY}, body:form});
-    $("voiceStatus").textContent = r.ok ? "Saved, with your recording." : "The text is saved, but the recording could not be kept.";
-  }catch(e){
-    $("voiceStatus").textContent = "The text is saved, but the recording could not be kept (no connection).";
-  }
+  let ok = false;
+  try{ ok = (await fetch(AUDIO_API, {method:"POST", headers:{"X-Board-Key":BOARD_KEY}, body:form})).ok; }catch(e){}
+  if(!micBusy()) setMic("idle", "record", ok ? "vKept" : "vNotKept");
 }
 
-// Voice: record the objection, turn it into text with /api/objections/transcribe, and put
-// the text in the box for the rep to check. The audio is sent once and not kept.
-const VOICE_API = "/api/objections/transcribe";
+/* ---------- voice: record, turn into text, and let the rep check it ---------- */
 const MAX_REC_MS = 60000;
-const voice = {rec:null, stream:null, chunks:[], timer:null, tick:null, started:0, lastBlob:null};
-const AUDIO_API = "/api/objections/audio";
+const voice = {rec:null, stream:null, chunks:[], timer:null, tick:null, started:0, lastBlob:null, label:"record", status:"vIdle"};
+const micBusy = () => $("micBtn").dataset.state !== "idle";
 function forgetRecording(){ voice.lastBlob = null; $("keepAudio").checked = false; $("keepAudioRow").hidden = true; }
-
 function setMic(state, label, status){
+  voice.label = label; voice.status = status;
   $("micBtn").dataset.state = state;
   $("micBtn").disabled = state === "working";
-  $("micLabel").innerHTML = state === "recording" ? `<span class="rec-dot" aria-hidden="true"></span> ${label}` : label;
-  if(status !== undefined) $("voiceStatus").textContent = status;
+  const s = Math.floor((Date.now()-voice.started)/1000);
+  $("micLabel").innerHTML = state === "recording"
+    ? `<span class="rec-dot" style="display:inline-block" aria-hidden="true"></span> ${t(label)} <bdi>${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}</bdi>` : t(label);
+  // Only on a real change, so a screen reader is not told the same thing every tick.
+  if($("voiceStatus").textContent !== t(status)) $("voiceStatus").textContent = t(status);
 }
 function releaseMic(){
   clearTimeout(voice.timer); clearInterval(voice.tick);
-  if(voice.stream) voice.stream.getTracks().forEach(t=>t.stop());
+  if(voice.stream) voice.stream.getTracks().forEach(x=>x.stop());
   voice.stream = null; voice.rec = null;
 }
 function pickType(){
   const types = ["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
-  return (window.MediaRecorder && MediaRecorder.isTypeSupported) ? (types.find(t=>MediaRecorder.isTypeSupported(t)) || "") : "";
+  return MediaRecorder.isTypeSupported ? (types.find(x=>MediaRecorder.isTypeSupported(x)) || "") : "";
 }
 async function startRecording(){
-  $("formErr").textContent = "";
+  say("formErr", ""); say("savedMsg", "");
   forgetRecording();
-  try{
-    voice.stream = await navigator.mediaDevices.getUserMedia({audio:true});
-  }catch(e){
-    setMic("idle", "Record instead", "Microphone blocked. Allow it in the browser settings, or type the objection.");
-    return;
-  }
+  setMic("working", "record", "vIdle");
+  try{ voice.stream = await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e){ setMic("idle", "record", "vBlocked"); return; }
   const type = pickType();
   voice.chunks = [];
   voice.rec = type ? new MediaRecorder(voice.stream, {mimeType:type}) : new MediaRecorder(voice.stream);
   voice.rec.ondataavailable = e => { if(e.data && e.data.size) voice.chunks.push(e.data); };
-  voice.rec.onstop = () => sendRecording(new Blob(voice.chunks, {type: voice.rec ? (voice.rec.mimeType || type || "audio/webm") : "audio/webm"}));
+  voice.rec.onstop = e => sendRecording(new Blob(voice.chunks, {type: e.target.mimeType || type || "audio/webm"}));
   voice.rec.start();
   voice.started = Date.now();
-  setMic("recording", "Stop 0:00", "Recording… tap Stop when done (max 1 minute).");
-  voice.tick = setInterval(()=>{
-    const s = Math.floor((Date.now()-voice.started)/1000);
-    setMic("recording", `Stop ${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`);
-  }, 500);
+  setMic("recording", "stop", "vRecording");
+  voice.tick = setInterval(()=>setMic("recording", "stop", "vRecording"), 500);
   voice.timer = setTimeout(stopRecording, MAX_REC_MS);
 }
 function stopRecording(){
   clearTimeout(voice.timer); clearInterval(voice.tick);
-  if(voice.rec && voice.rec.state !== "inactive"){ setMic("working", "Writing it down…", "Turning your voice into text…"); voice.rec.stop(); }
+  if(voice.rec && voice.rec.state !== "inactive"){ setMic("working", "writing", "vWorking"); voice.rec.stop(); }
 }
 async function sendRecording(blob){
-  const stream = voice.stream;
   releaseMic();
-  if(stream) stream.getTracks().forEach(t=>t.stop());
-  if(!blob.size){ setMic("idle", "Record again", "Nothing was recorded. Try again."); return; }
+  if(!blob.size){ setMic("idle", "recordAgain", "vEmpty"); return; }
+  setMic("working", "writing", "vWorking");
   const form = new FormData();
   form.append("audio", blob);
   let r, j = {};
   try{
     r = await fetch(VOICE_API, {method:"POST", headers:{"X-Board-Key":BOARD_KEY}, body:form});
     j = await r.json().catch(()=>({}));
-  }catch(e){
-    setMic("idle", "Record again", "No connection. Try again or type it."); return;
-  }
-  if(r.status === 503){ $("voiceRow").hidden = true; $("formErr").textContent = "Voice is not available right now. Please type the objection."; return; }
-  if(!r.ok){ setMic("idle", "Record again", j.error || "Could not turn it into text. Try again or type it."); return; }
+  }catch(e){ setMic("idle", "recordAgain", "vNoNet"); return; }
+  if(r.status === 503){ setMic("idle", "record", "vIdle"); $("voiceRow").hidden = true; say("formErr", "vOff"); return; }
+  if(!r.ok || !j.text){ setMic("idle", "recordAgain", r.status === 429 ? "vLimit" : r.status === 422 ? "vEmpty" : "vFail"); return; }
   const box = $("objText");
-  box.value = (box.value.trim() ? box.value.trim() + " " : "") + j.text;
-  box.value = box.value.slice(0, 500);
+  box.value = ((box.value.trim() ? box.value.trim() + " " : "") + j.text).slice(0, 500);
   voice.lastBlob = blob;
-  $("keepAudioRow").hidden = false;
-  setMic("idle", "Record again", "Check the text and fix any word it got wrong, then add to board.");
+  // A saved entry keeps the recording it was added with, so the offer is only for a new one.
+  $("keepAudioRow").hidden = !!editId;
+  setMic("idle", "recordAgain", "vCheck");
+  changed();
   box.focus();
 }
 $("micBtn").addEventListener("click", ()=>{
   const state = $("micBtn").dataset.state;
-  if(state === "idle") startRecording();
-  else if(state === "recording") stopRecording();
+  if(state === "idle") startRecording(); else if(state === "recording") stopRecording();
 });
 if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) $("voiceRow").hidden = false;
 
-renderBoard();
+/* ---------- language ---------- */
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  document.title = t("title") + " · StyleShift";
+  document.querySelectorAll("[data-t]").forEach(el=>{ el.textContent = t(el.dataset.t); });
+  document.querySelectorAll("[data-p]").forEach(el=>{ el.placeholder = t(el.dataset.p); });
+  $("langBtn").textContent = lang === "ar" ? "English" : "العربية";
+  $("langBtn").lang = lang === "ar" ? "en" : "ar";
+  Object.keys(note).forEach(id=>say(id, note[id]));
+  setStatus(statusKey);
+  setMic($("micBtn").dataset.state, voice.label, voice.status);
+  showMode();
+  renderBoard();
+}
+$("langBtn").addEventListener("click", ()=>{ lang = lang === "ar" ? "en" : "ar"; store.set(LANG_STORE, lang); applyLang(); });
+
+applyLang();
+restoreDraft();
 load();
 </script>
 </body>

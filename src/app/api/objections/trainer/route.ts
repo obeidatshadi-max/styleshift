@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { timingSafeEqual } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { checkRateLimit, clientIp } from '@/lib/rate-limit'
-import { MAX_PRODUCT_LENGTH, OBJECTION_AUDIO_BUCKET, OBJECTION_KINDS, cleanProduct } from '@/lib/objection-board'
+import { MAX_PRODUCT_LENGTH, OBJECTION_AUDIO_BUCKET, OBJECTION_KINDS, REAL_REASONS, cleanProduct } from '@/lib/objection-board'
 
 /**
  * Trainer review for the Iraqi Objection Bank (public/objections-trainer.html).
@@ -82,6 +82,13 @@ export async function POST(request: Request) {
     patch.kind = body.kind
     // A real reason belongs only to an excuse (table check).
     if (body.kind !== 'excuse') patch.real_reason = null
+  }
+  if ('real_reason' in body) {
+    // The table allows a reason only on an excuse, so the page must send the kind with it.
+    if (body.real_reason !== null && body.kind !== 'excuse') return json({ error: 'A real reason needs a false objection.' }, 400)
+    if (body.real_reason !== null && !REAL_REASONS.includes(body.real_reason as (typeof REAL_REASONS)[number]))
+      return json({ error: 'Unknown reason.' }, 400)
+    patch.real_reason = body.real_reason
   }
   if ('product' in body) {
     if (typeof body.product !== 'string') return json({ error: 'Bad request' }, 400)

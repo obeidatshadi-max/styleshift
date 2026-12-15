@@ -50,7 +50,8 @@ export default function LoginForm() {
     setMode(next); setWho(kind); setError(null); setLoading(false)
   }
   function fail(code: unknown) { setError(t(authErrorKey(code))); setLoading(false) }
-  function go(path: string) { router.push(path); router.refresh() }
+  // No router.refresh(): the page after sign-in is always fetched fresh, so it only loaded it twice.
+  function go(path: string) { router.push(path) }
 
   useEffect(() => {
     const failure = searchParams.get('confirm_error')

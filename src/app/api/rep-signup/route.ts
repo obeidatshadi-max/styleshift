@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { checkRateLimit, clientIp } from '@/lib/rate-limit'
+import { checkAuthRateLimits } from '@/lib/auth-rate-limit'
+import { clientIp } from '@/lib/rate-limit'
 import { isMobileRepEmail } from '@/lib/rep-pin'
 
 export async function POST(request: Request) {
-  if (!(await checkRateLimit('rep-signup', clientIp(request), 30, 600)))
+  if (!(await checkAuthRateLimits([{ bucket: 'rep-signup', key: clientIp(request), limit: 30 }])))
     return NextResponse.json({ error: 'Too many attempts. Try again in a few minutes.', code: 'tooMany' }, { status: 429 })
 
   const { email, password, name } = await request.json()

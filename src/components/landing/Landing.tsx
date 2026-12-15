@@ -7,9 +7,10 @@ import ThemeToggle from '@/components/ThemeToggle'
 const STYLE_COLOR: Record<string, string> = { driver: 'var(--purple)', expressive: 'var(--green)', amiable: 'var(--pink)', analytical: 'var(--cyan)' }
 
 // Where each button lands on the sign-in screen: reps can sign up with an email (the mobile + PIN
-// route is for people a manager invited), managers on their own tab.
+// route is for people a manager invited), managers on their own form, invited reps on the link box.
 export const CREATE_ACCOUNT = '/login?tab=rep&rep=individual&mode=signup'
 export const CREATE_MANAGER = '/login?tab=manager&mode=signup'
+export const HAVE_INVITE = '/login?mode=invite'
 
 function Cta({ t }: { t: (k: string) => string }) {
   return (
@@ -43,7 +44,7 @@ export default function Landing() {
           <h1>{t('landing.title')}</h1>
           <p className="landing-lead">{t('landing.sub')}</p>
           <Cta t={t} />
-          <p className="landing-note"><Link href="/login" className="landing-link">{t('landing.invite')}</Link></p>
+          <p className="landing-note"><Link href={HAVE_INVITE} className="landing-link">{t('landing.invite')}</Link></p>
         </div>
 
         {/* An illustration of the visit brief, not live data. Labelled as a sample so it is never read as a real doctor. */}

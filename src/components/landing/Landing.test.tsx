@@ -35,7 +35,7 @@ describe('Landing', () => {
     expect(hrefs('Create Account').filter(h => h === CREATE_MANAGER)).toHaveLength(1)
     expect(hrefs('Sign In')).toEqual(['/login', '/login'])
     expect(screen.getByText(/Team manager\?/).closest('a')!.getAttribute('href')).toBe(CREATE_MANAGER)
-    expect(screen.getByText(/Have an invite from your manager/).closest('a')!.getAttribute('href')).toBe('/login')
+    expect(screen.getByText(/Did your manager send you an invite link/).closest('a')!.getAttribute('href')).toBe('/login?mode=invite')
   })
 
   it('labels the phone mockup as a sample, so it is never read as a real doctor', () => {
@@ -81,16 +81,16 @@ describe('the sign-in screen opens on the form the home page linked to', () => {
     expect(document.body.textContent).not.toMatch(/Win the call|Social Style Mastery/)
   })
 
-  it('a plain /login still opens on mobile + PIN sign-in', () => {
+  it('a plain /login opens on sign-in, one box for mobile or email', () => {
     wrap(<LoginForm />)
-    expect(screen.queryByLabelText('Email')).toBeNull()
+    expect(screen.getByLabelText('Mobile number or email')).toBeTruthy()
     expect(screen.queryByText('Already have an account? Sign in')).toBeNull()
   })
 
-  it('never opens sign-up on the mobile + PIN form, which has no sign-up', () => {
+  it('a sign-up link that names no kind asks which one fits', () => {
     fromLink('/login?mode=signup')
     wrap(<LoginForm />)
-    expect(screen.queryByText('Already have an account? Sign in')).toBeNull()
+    for (const choice of [/My manager invited me/, /I practise on my own/, /I manage a team/]) expect(screen.getByRole('button', { name: choice })).toBeTruthy()
     expect(screen.queryByLabelText('Email')).toBeNull()
   })
 })

@@ -178,31 +178,35 @@ describe('a reset link that failed', () => {
 })
 
 describe('LoginForm forgot-password link', () => {
-  it('shows on manager sign-in and individual sign-in, opens the reset form, and is not shown while signing up or on mobile+PIN', async () => {
+  it('shows on sign-in, opens the reset form, and is not shown while signing up or for a mobile number', async () => {
     wrap(<LoginForm />)
-    // Rep tab opens on mobile + PIN: no password to forget.
+    // A mobile number signs in with a PIN: no password to forget.
+    fireEvent.change(screen.getByLabelText('Mobile number or email'), { target: { value: '07901234567' } })
     expect(screen.queryByText('Forgot password?')).toBeNull()
-    fireEvent.click(screen.getByText('Manager · Email'))
+    fireEvent.change(screen.getByLabelText('Mobile number or email'), { target: { value: '' } })
     fireEvent.click(await screen.findByText('Forgot password?'))
     expect(await screen.findByText('Reset your password')).toBeTruthy()
     fireEvent.click(screen.getByText('Back to sign in'))
-    fireEvent.click(await screen.findByText("Don't have an account? Sign up"))
+    fireEvent.click(await screen.findByText('New here? Create an account'))
+    fireEvent.click(screen.getByText('I manage a team'))
     expect(screen.queryByText('Forgot password?')).toBeNull()
   })
 
-  it('also offers it to a rep who signs in with email', async () => {
+  it('carries the typed email into the reset form', async () => {
     wrap(<LoginForm />)
-    fireEvent.click(screen.getByText('Individual'))
+    fireEvent.change(screen.getByLabelText('Mobile number or email'), { target: { value: 'a@x.com' } })
     fireEvent.click(await screen.findByText('Forgot password?'))
     expect(await screen.findByText('Reset your password')).toBeTruthy()
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('a@x.com')
   })
 
   it('asks the browser to remember the right thing: current password on sign-in, new password on sign-up', async () => {
     wrap(<LoginForm />)
-    fireEvent.click(screen.getByText('Manager · Email'))
+    fireEvent.change(screen.getByLabelText('Mobile number or email'), { target: { value: 'a@x.com' } })
     const pw = () => screen.getByLabelText('Password') as HTMLInputElement
     expect(pw().autocomplete).toBe('current-password')
-    fireEvent.click(screen.getByText("Don't have an account? Sign up"))
+    fireEvent.click(screen.getByText('New here? Create an account'))
+    fireEvent.click(screen.getByText('I manage a team'))
     expect(pw().autocomplete).toBe('new-password')
   })
 })

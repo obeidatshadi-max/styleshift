@@ -8,12 +8,15 @@ import { GET, POST } from './route'
 
 type Row = Record<string, unknown>
 let rows: Row[]
+const removeAudio = vi.fn()
+let beforeDelete = () => {}
 
 /** Just the query-builder calls the route makes, over an in-memory table. */
 function fakeDb() {
   return {
+    storage: { from: () => ({ remove: removeAudio }) },
     from() {
-      let op: 'select' | 'insert' | 'update' = 'select'
+      let op: 'select' | 'insert' | 'update' | 'delete' = 'select'
       let payload: Row = {}
       const filters: [string, unknown][] = []
       let limit = Infinity
@@ -27,13 +30,20 @@ function fakeDb() {
         limit: (n: number) => { limit = n; return q },
         insert: (p: Row) => { op = 'insert'; payload = p; return q },
         update: (p: Row) => { op = 'update'; payload = p; return q },
+        delete: () => { op = 'delete'; return q },
         eq: (c: string, v: unknown) => { filters.push([c, v]); return q },
         single: () => Promise.resolve(q.run()).then((r: { data: Row[] }) => ({ data: r.data[0], error: null })),
         run() {
           if (op === 'insert') {
-            const row = { id: randomUUID(), realism: 0, created_at: new Date().toISOString(), ...payload }
+            const row = { id: randomUUID(), realism: 0, review_status: 'pending', audio_path: '', created_at: new Date().toISOString(), ...payload }
             rows.unshift(row)
             return { data: pick([row]), error: null }
+          }
+          if (op === 'delete') {
+            beforeDelete()
+            const hit = match()
+            rows = rows.filter(r => !hit.includes(r))
+            return { data: pick(hit), error: null }
           }
           if (op === 'update') {
             const hit = match()
@@ -72,6 +82,8 @@ beforeEach(() => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   vi.mocked(createAdminClient).mockReturnValue(fakeDb() as any)
   vi.mocked(checkRateLimit).mockResolvedValue(true)
+  removeAudio.mockResolvedValue({ error: null })
+  beforeDelete = () => {}
 })
 
 describe('/api/objections product', () => {
@@ -194,5 +206,67 @@ describe('/api/objections', () => {
     vi.mocked(checkRateLimit).mockResolvedValue(false)
     expect((await add()).status).toBe(429)
     expect(rows).toHaveLength(0)
+  })
+})
+
+describe('/api/objections edit and delete', () => {
+  const entry = { style: 'amiable', text_ar: 'خلي نشوف', product: 'Concor', kind: 'excuse', realReason: 'price' }
+
+  it('edits an own entry that is not reviewed yet, with the same rules as adding', async () => {
+    const id = (await add()).json.objection.id
+    const { status, json } = await post({ action: 'edit', id, ...entry })
+    expect(status).toBe(200)
+    expect(json.objection).toMatchObject({ style: 'amiable', text_ar: 'خلي نشوف', kind: 'excuse', real_reason: 'price', review_status: 'pending' })
+    // Back to a real objection: the reason must go, or the table check refuses the row.
+    expect((await post({ action: 'edit', id, ...entry, kind: 'objection' })).json.objection.real_reason).toBeNull()
+    expect((await post({ action: 'edit', id, ...entry, text_ar: ' ' })).status).toBe(400)
+    expect((await post({ action: 'edit', id: 'x', ...entry })).status).toBe(400)
+  })
+
+  it('never edits or deletes another browser\'s entry', async () => {
+    const id = (await add()).json.objection.id
+    expect((await post({ action: 'edit', id, ...entry }, BOB)).status).toBe(409)
+    expect((await post({ action: 'delete', id }, BOB)).status).toBe(409)
+    expect(rows[0].text_ar).toBe('هذا الدواء غالي')
+  })
+
+  it.each(['approved', 'rejected'])('locks an entry once it is %s', async review_status => {
+    const id = (await add()).json.objection.id
+    rows[0].review_status = review_status
+    expect((await post({ action: 'edit', id, ...entry })).status).toBe(409)
+    expect((await post({ action: 'delete', id })).status).toBe(409)
+    expect(rows[0].text_ar).toBe('هذا الدواء غالي')
+  })
+
+  it('deletes the entry and its recording', async () => {
+    const id = (await add()).json.objection.id
+    rows[0].audio_path = `${id}.webm`
+    expect((await post({ action: 'delete', id })).status).toBe(200)
+    expect(removeAudio).toHaveBeenCalledWith([`${id}.webm`])
+    expect(rows).toHaveLength(0)
+  })
+
+  it('removes a recording that was linked while the entry was being deleted', async () => {
+    const id = (await add()).json.objection.id
+    beforeDelete = () => { rows[0].audio_path = 'late.webm' }
+    expect((await post({ action: 'delete', id })).status).toBe(200)
+    expect(removeAudio).toHaveBeenCalledWith(['late.webm'])
+    expect(rows).toHaveLength(0)
+  })
+
+  it('keeps the entry when its recording cannot be removed', async () => {
+    const id = (await add()).json.objection.id
+    rows[0].audio_path = `${id}.webm`
+    removeAudio.mockResolvedValue({ error: { message: 'down' } })
+    expect((await post({ action: 'delete', id })).status).toBe(500)
+    expect(rows).toHaveLength(1)
+  })
+
+  it('limits per connection for a full room and per browser, never with the raw key', async () => {
+    await add()
+    expect(checkRateLimit).toHaveBeenCalledWith('objections', '203.0.113.7', 300, 600)
+    expect(checkRateLimit).toHaveBeenCalledWith('objections-key', rows[0].owner_hash, 40, 600)
+    vi.mocked(checkRateLimit).mockImplementation(async bucket => bucket !== 'objections-key')
+    expect((await add()).status).toBe(429)
   })
 })

@@ -28,6 +28,7 @@ function fakeDb() {
         limit: () => q,
         update: (p: Row) => { op = 'update'; payload = p; return q },
         eq: (c: string, v: unknown) => { filters.push([c, v]); return q },
+        is: (c: string, v: unknown) => { filters.push([c, v]); return q },
         run() {
           const hit = rows.filter(r => filters.every(([c, v]) => r[c] === v))
           if (op === 'update') hit.forEach(r => Object.assign(r, payload))
@@ -224,5 +225,43 @@ describe('/api/objections/trainer recordings', () => {
     await review({ id: r.id, status: 'approved' })
     expect(remove).not.toHaveBeenCalled()
     expect(r.audio_path).toBe('a.webm')
+  })
+})
+
+describe('trainer corrects the real reason', () => {
+  it('saves a reason on a false objection and clears it', async () => {
+    const r = row({ kind: 'excuse' }); rows = [r]
+    expect((await review({ id: r.id, kind: 'excuse', real_reason: 'price' })).json.objection.real_reason).toBe('price')
+    expect((await review({ id: r.id, kind: 'excuse', real_reason: null })).json.objection.real_reason).toBeNull()
+  })
+  it('refuses an unknown reason, or a reason without a false objection', async () => {
+    const r = row(); rows = [r]
+    expect((await review({ id: r.id, kind: 'excuse', real_reason: 'weather' })).status).toBe(400)
+    expect((await review({ id: r.id, real_reason: 'price' })).status).toBe(400)
+    expect((await review({ id: r.id, kind: 'objection', real_reason: 'price' })).status).toBe(400)
+    expect(r.real_reason).toBeNull()
+  })
+})
+
+describe('saving only over what the trainer saw', () => {
+  const seen = { text_ar: 'غالي', product: '', style: 'driver', kind: 'objection', real_reason: null, context: '', rebuttal: 'رد', outcome: null, code_switch: false }
+  it('approves when the rep fields are unchanged', async () => {
+    const r = row({ product: '' }); rows = [r]
+    expect((await review({ id: r.id, status: 'approved', text_ar: 'غالي كلش', seen })).status).toBe(200)
+    expect(r).toMatchObject({ review_status: 'approved', text_ar: 'غالي كلش' })
+  })
+  it('saves nothing and returns the new version when the rep changed anything', async () => {
+    for (const change of [{ text_ar: 'والله غالي' }, { kind: 'excuse', real_reason: 'price' }, { product: 'Concor' }, { rebuttal: 'جديد' }, { outcome: 'yes' }, { code_switch: true }]) {
+      const r = row({ product: '', ...change }); rows = [r]
+      const { status, json } = await review({ id: r.id, status: 'approved', text_ar: 'نص المدرب', seen })
+      expect(status).toBe(409)
+      expect(json.objection).toMatchObject(change)
+      expect(r).toMatchObject({ review_status: 'pending', ...change })
+      expect(r.text_ar).not.toBe('نص المدرب')
+    }
+  })
+  it('refuses a malformed seen value', async () => {
+    const r = row(); rows = [r]
+    expect((await review({ id: r.id, status: 'approved', seen: {} })).status).toBe(400)
   })
 })

@@ -89,6 +89,14 @@ describe('/api/objections/audio', () => {
     expect(upload).not.toHaveBeenCalled()
   })
 
+  it('removes the clip when the rep deletes the entry during the upload', async () => {
+    const r = entry()
+    rows.push(r)
+    upload.mockImplementation(async () => { rows = []; return { error: null } })
+    expect((await send({ id: r.id as string, audio: clip(), consent: 'yes' })).status).toBe(500)
+    expect(remove).toHaveBeenCalled()
+  })
+
   it('allows one clip per entry', async () => {
     const r = entry({ audio_path: 'old.webm' })
     rows.push(r)

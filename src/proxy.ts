@@ -102,5 +102,7 @@ export const config = {
   // objections.html is the workshop's Iraqi Objection Bank, also used without an
   // account. /api/objections lets anyone read, add and rate (rate limited per connection).
   // objections-trainer.html is its review page; /api/objections/trainer checks the trainer key itself.
-  matcher: ['/((?!_next/static|_next/image|fonts/|favicon.ico|opengraph-image|twitter-image|icon|apple-icon|robots.txt|sitemap.xml|manifest.webmanifest|sw.js|offline|arena.html|api/arena|objections.html|objections-trainer.html|api/objections).*)'],
+  // The same two addresses without .html are redirects (next.config.ts): on Netlify this login
+  // check runs before them, so they are left out too.
+  matcher: ['/((?!_next/static|_next/image|fonts/|favicon.ico|opengraph-image|twitter-image|icon|apple-icon|robots.txt|sitemap.xml|manifest.webmanifest|sw.js|offline|arena.html|api/arena|objections.html|objections-trainer.html|objections$|objections-trainer$|api/objections).*)'],
 }

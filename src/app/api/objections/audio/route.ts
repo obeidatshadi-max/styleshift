@@ -55,12 +55,14 @@ export async function POST(request: Request) {
     .upload(path, audio, { contentType: audio.type || 'audio/webm', upsert: false })
   if (uploadError) return json({ error: 'Could not save the recording.' }, 500)
 
-  const { error: updateError } = await admin
+  const { data: linked, error: updateError } = await admin
     .from('workshop_objections')
     .update({ audio_path: path, audio_consent_at: new Date().toISOString() })
     .eq('id', id)
     .eq('owner_hash', owner)
-  if (updateError) {
+    .select('id')
+  // No row: the rep deleted the entry while the clip was uploading, so the clip goes too.
+  if (updateError || !linked?.length) {
     await admin.storage.from(OBJECTION_AUDIO_BUCKET).remove([path])
     return json({ error: 'Could not save the recording.' }, 500)
   }

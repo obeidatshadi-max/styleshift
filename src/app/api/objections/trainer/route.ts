@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { timingSafeEqual } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { checkRateLimit, clientIp } from '@/lib/rate-limit'
-import { MAX_PRODUCT_LENGTH, OBJECTION_AUDIO_BUCKET, OBJECTION_KINDS, cleanProduct } from '@/lib/objection-board'
+import { MAX_PRODUCT_LENGTH, OBJECTION_AUDIO_BUCKET, OBJECTION_KINDS, REAL_REASONS, cleanProduct } from '@/lib/objection-board'
 
 /**
  * Trainer review for the Iraqi Objection Bank (public/objections-trainer.html).
@@ -17,6 +17,8 @@ const STATUSES = ['pending', 'approved', 'rejected'] as const
 const COLUMNS =
   'id, product, style, kind, real_reason, outcome, text_ar, context, rebuttal, code_switch, realism, created_at, review_status, trainer_realism, trainer_note, reviewed_at, audio_path'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** Everything a rep can edit while an entry waits for review. */
+const REP_FIELDS = ['text_ar', 'product', 'style', 'kind', 'real_reason', 'context', 'rebuttal', 'outcome', 'code_switch'] as const
 const LIMITS = { text_ar: 500, context: 120, trainer_note: 300 }
 const MIN_KEY_LENGTH = 16
 /** How long a trainer's play link to a recording works. */
@@ -83,6 +85,13 @@ export async function POST(request: Request) {
     // A real reason belongs only to an excuse (table check).
     if (body.kind !== 'excuse') patch.real_reason = null
   }
+  if ('real_reason' in body) {
+    // The table allows a reason only on an excuse, so the page must send the kind with it.
+    if (body.real_reason !== null && body.kind !== 'excuse') return json({ error: 'A real reason needs a false objection.' }, 400)
+    if (body.real_reason !== null && !REAL_REASONS.includes(body.real_reason as (typeof REAL_REASONS)[number]))
+      return json({ error: 'Unknown reason.' }, 400)
+    patch.real_reason = body.real_reason
+  }
   if ('product' in body) {
     if (typeof body.product !== 'string') return json({ error: 'Bad request' }, 400)
     const product = cleanProduct(body.product)
@@ -107,13 +116,27 @@ export async function POST(request: Request) {
   if (Object.keys(patch).length === 0) return json({ error: 'Nothing to change.' }, 400)
   patch.reviewed_at = new Date().toISOString()
 
-  const { data, error } = await createAdminClient()
-    .from('workshop_objections')
-    .update(patch)
-    .eq('id', body.id)
-    .select(COLUMNS)
+  const admin = createAdminClient()
+  let update = admin.from('workshop_objections').update(patch).eq('id', body.id)
+  // The page sends the rep's fields as it loaded them. If the rep edited any of them meanwhile,
+  // nothing is saved and the trainer gets the new version, so no newer wording is overwritten.
+  const seen = body.seen as Record<string, unknown> | undefined
+  if (seen !== undefined) {
+    if (!seen || typeof seen !== 'object') return json({ error: 'Bad request' }, 400)
+    for (const k of REP_FIELDS) {
+      const v = seen[k]
+      if (v === null) update = update.is(k, null)
+      else if (typeof v === 'string' || typeof v === 'boolean') update = update.eq(k, v)
+      else return json({ error: 'Bad request' }, 400)
+    }
+  }
+  const { data, error } = await update.select(COLUMNS)
   if (error) return json({ error: 'Could not save. Try again.' }, 500)
-  if (!data?.length) return json({ error: 'Not found' }, 404)
+  if (!data?.length) {
+    const { data: now } = seen ? await admin.from('workshop_objections').select(COLUMNS).eq('id', body.id) : { data: null }
+    if (now?.length) return json({ error: 'The rep just changed this entry. Check it again.', objection: now[0] }, 409)
+    return json({ error: 'Not found' }, 404)
+  }
   const saved = data[0] as Record<string, unknown>
   // A rejected entry is never used, so its voice recording is deleted.
   if (patch.review_status === 'rejected' && saved.audio_path) {

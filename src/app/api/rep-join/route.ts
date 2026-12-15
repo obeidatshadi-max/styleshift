@@ -2,10 +2,9 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { createClient } from '@/lib/supabase-server'
 import { checkRateLimit, clientIp } from '@/lib/rate-limit'
-import { canonicalMobile, repEmail, westernDigits } from '@/lib/rep-pin'
+import { canonicalMobile, isWeakPin, MOBILE_RE, olderMobileForms, repEmail, westernDigits } from '@/lib/rep-pin'
 
 const PIN_RE = /^\d{6}$/
-const MOBILE_RE = /^\d{8,15}$/
 // A login with no profile must be at least this old before a new join may finish it off.
 const LEFTOVER_AFTER_MS = 2 * 60 * 1000
 
@@ -20,6 +19,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Name and mobile number required', code: 'missing' }, { status: 400 })
   if (!PIN_RE.test(pin))
     return NextResponse.json({ error: 'Choose a 6-digit PIN', code: 'badPin' }, { status: 400 })
+  if (isWeakPin(pin))
+    return NextResponse.json({ error: 'This PIN is too easy to guess. Choose another one.', code: 'weakPin' }, { status: 400 })
 
   const admin = createAdminClient()
 
@@ -50,6 +51,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Too many attempts. Try again in a few minutes.', code: 'tooMany' }, { status: 429 })
   const email = repEmail(normalizedMobile)
   const blocked = () => NextResponse.json({ error: 'We could not complete the join. If you already have an account, sign in with your PIN or ask your manager to reset it.', code: 'joinBlocked' }, { status: 409 })
+
+  // The same phone may already have an account stored in an older spelling (964790…). Creating 0790…
+  // beside it would split one rep in two, or let someone else claim the number. A 'recovery' link
+  // only looks the login up: unlike 'magiclink' it never creates one, and nothing is sent.
+  const older = await Promise.all(olderMobileForms(normalizedMobile).map(f =>
+    admin.auth.admin.generateLink({ type: 'recovery', email: repEmail(f) })))
+  if (older.some(r => r.error && r.error.status !== 404))
+    return NextResponse.json({ error: 'Could not complete the join. Try again.', code: 'generic' }, { status: 503 })
+  const olderIds = older.flatMap(r => (r.data?.user ? [r.data.user.id] : []))
+  if (olderIds.length) {
+    const { data: owners, error: ownersError } = await admin.from('profiles').select('id').in('id', olderIds)
+    if (ownersError)
+      return NextResponse.json({ error: 'Could not complete the join. Try again.', code: 'generic' }, { status: 503 })
+    if (owners?.length) return blocked()
+  }
 
   // The PIN the rep just chose becomes their Supabase password — reuses
   // GoTrue's own hashing/verification instead of us rolling our own, and

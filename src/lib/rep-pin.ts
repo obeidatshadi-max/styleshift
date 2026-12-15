@@ -23,16 +23,24 @@ export function canonicalMobile(mobile: string): string {
   return local ? `0${local[1]}` : n
 }
 
+/** A full phone number in digits, once canonicalMobile has cleaned it. */
+export const MOBILE_RE = /^\d{8,15}$/
+
+/** Other ways the same number may be stored, from before numbers were unified: 964790…, 790…, 00964790…. */
+export function olderMobileForms(canonical: string): string[] {
+  const country = /^07\d{9}$/.test(canonical) ? '964' : /^07\d{8}$/.test(canonical) ? '962' : null
+  if (!country) return []
+  const rest = canonical.slice(1)
+  return [`${country}${rest}`, rest, `00${country}${rest}`]
+}
+
 /**
  * The logins a number may have, most likely first. Accounts made before numbers were unified are
  * stored exactly as they were typed on the invite page, so those forms must keep working.
  */
 export function mobileLoginForms(mobile: string): string[] {
   const main = canonicalMobile(mobile)
-  const forms = [main, typedNumber(mobile)]
-  if (/^07\d{9}$/.test(main)) forms.push(`964${main.slice(1)}`)
-  if (/^07\d{8}$/.test(main)) forms.push(`962${main.slice(1)}`)
-  return [...new Set(forms)]
+  return [...new Set([main, typedNumber(mobile), ...olderMobileForms(main)])]
 }
 
 export const repEmail = (mobile: string) => `${mobile}${REP_EMAIL_DOMAIN}`

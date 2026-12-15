@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
 import { checkRateLimit, clientIp } from '@/lib/rate-limit'
-import { canonicalMobile, mobileLoginForms, repEmail, westernDigits } from '@/lib/rep-pin'
+import { canonicalMobile, MOBILE_RE, mobileLoginForms, repEmail, westernDigits } from '@/lib/rep-pin'
 
 /**
  * Rep login: mobile number + PIN. The PIN was set at rep-join and lives in
@@ -23,14 +23,14 @@ export async function POST(request: Request) {
   if (!mobile || !pin)
     return NextResponse.json({ error: 'Mobile number and PIN required', code: 'missing' }, { status: 400 })
 
-  // Two limits, checked together to save a round trip. Per number is what stops someone guessing one
-  // rep's PIN, however many addresses they use. Per IP is wider, because a whole training room (or a
-  // mobile network) shares one address.
-  const [ipOk, numberOk] = await Promise.all([
-    checkRateLimit('rep-login', clientIp(request), 60, 600),
-    checkRateLimit('rep-login', canonicalMobile(mobile), 8, 600),
-  ])
-  if (!ipOk || !numberOk)
+  const number = canonicalMobile(mobile)
+  if (!MOBILE_RE.test(number))
+    return NextResponse.json({ error: 'Enter a valid mobile number', code: 'badMobile' }, { status: 400 })
+
+  // Per IP first, and on its own: a blocked address must not go on using up other people's numbers,
+  // or it could lock any rep out. It allows a training room that shares one address. Per number is
+  // what stops someone guessing one rep's PIN from many addresses.
+  if (!(await checkRateLimit('rep-login', clientIp(request), 30, 600)) || !(await checkRateLimit('rep-login-number', number, 8, 600)))
     return NextResponse.json({ error: 'Too many attempts. Try again in a few minutes.', code: 'tooMany' }, { status: 429 })
 
   const supabase = await createClient()

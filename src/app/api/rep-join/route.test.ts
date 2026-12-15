@@ -3,6 +3,7 @@ const m = vi.hoisted(() => ({
   createUser: vi.fn(), generateLink: vi.fn(), updateUserById: vi.fn(), deleteUser: vi.fn(async () => ({ error: null })),
   insert: vi.fn(), deleteProfile: vi.fn(async () => ({ error: null })), calls: [] as string[],
   profile: { data: null as null | { id: string }, error: null as null | { message: string } },
+  recovery: vi.fn(async (_email: string): Promise<unknown> => ({ data: null, error: { status: 404 } })), owners: [] as { id: string }[],
   signIn: vi.fn(async () => ({ error: null })), limit: vi.fn(async (_bucket: string) => true),
 }))
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: (bucket: string) => m.limit(bucket), clientIp: () => '1.1.1.1' }))
@@ -10,14 +11,14 @@ vi.mock('@/lib/supabase-server', () => ({ createClient: async () => ({ auth: { s
 vi.mock('@/lib/supabase-admin', () => ({
   createAdminClient: () => ({
     auth: { admin: {
-      createUser: m.createUser, generateLink: m.generateLink, deleteUser: m.deleteUser,
+      createUser: m.createUser, generateLink: (a: { type: string; email: string }) => a.type === 'recovery' ? m.recovery(a.email) : m.generateLink(a), deleteUser: m.deleteUser,
       updateUserById: (...a: unknown[]) => { m.calls.push('password'); return m.updateUserById(...a) },
     } },
     from: (table: string) => table === 'companies'
       ? { select: () => ({ eq: () => ({ single: async () => ({ data: { id: 'co-1', name: 'Wafi', plan: 'pro' }, error: null }) }) }) }
       : table === 'profiles'
         ? {
-            select: () => ({ eq: () => ({ maybeSingle: async () => m.profile }) }),
+            select: () => ({ eq: () => ({ maybeSingle: async () => m.profile }), in: async () => ({ data: m.owners, error: null }) }),
             insert: (row: unknown) => { m.calls.push('claim'); return m.insert(row) },
             delete: () => ({ eq: () => m.deleteProfile() }),
           }
@@ -28,7 +29,8 @@ import { POST } from './route'
 
 afterEach(() => {
   vi.clearAllMocks(); m.calls.length = 0
-  m.profile = { data: null, error: null }
+  m.profile = { data: null, error: null }; m.owners = []
+  m.recovery.mockImplementation(async () => ({ data: null, error: { status: 404 } }))
   m.limit.mockImplementation(async () => true)
 })
 const join = (over: Record<string, unknown> = {}) => POST(new Request('http://localhost/api/rep-join', {
@@ -110,6 +112,26 @@ describe('POST /api/rep-join: a number that already has an account', () => {
     const { error } = await (await join()).json()
     expect(error).toMatch(/could not complete the join/i)
     expect(error).toMatch(/if you already have an account/i)
+  })
+})
+
+describe('POST /api/rep-join: a number stored in an older spelling', () => {
+  it('is refused instead of getting a second account', async () => {
+    for (const old of ['9647901234567', '7901234567', '009647901234567']) {
+      m.recovery.mockImplementation(async email => email === `${old}@s.styleshift.rep` ? { data: { user: { id: 'old' } }, error: null } : { data: null, error: { status: 404 } })
+      m.owners = [{ id: 'old' }]
+      expect((await join({ mobile: '07901234567' })).status, old).toBe(409)
+    }
+    expect(m.createUser).not.toHaveBeenCalled()
+  })
+  it('changes nothing when the lookup fails', async () => {
+    m.recovery.mockImplementation(async () => ({ data: null, error: { status: 500 } }))
+    expect((await join({ mobile: '07901234567' })).status).toBe(503)
+    expect(m.createUser).not.toHaveBeenCalled()
+  })
+  it('refuses a PIN that is easy to guess', async () => {
+    for (const pin of ['123456', '000000']) expect((await join({ pin })).status).toBe(400)
+    expect(m.createUser).not.toHaveBeenCalled()
   })
 })
 

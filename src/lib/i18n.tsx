@@ -1303,6 +1303,7 @@ const EN: Dict = {
   'authErr.badCreds': 'These details do not match. Check them and try again.',
   'authErr.badMobile': 'Enter a valid mobile number, for example 07901234567.',
   'authErr.badPin': 'The PIN must be 6 digits.',
+  'authErr.weakPin': 'This PIN is too easy to guess. Avoid 123456 or one repeated digit.',
   'authErr.badEmail': 'This email cannot be used. Check it or try another one.',
   'authErr.emailTaken': 'This email already has an account. Sign in, or reset your password.',
   'authErr.shortPassword': 'Use at least 6 characters for the password.',

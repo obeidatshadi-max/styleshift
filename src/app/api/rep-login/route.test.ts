@@ -31,6 +31,11 @@ describe('POST /api/rep-login', () => {
     for (const n of ['07901234567', '+9647901234567', '٠٧٩٠١٢٣٤٥٦٧']) await login(n)
     expect(new Set(m.limit.mock.calls.map(c => c[1]).filter(k => k !== '1.1.1.1'))).toEqual(new Set(['07901234567']))
   })
+  it('a blocked address stops using up other numbers, so it cannot lock reps out', async () => {
+    m.limit.mockImplementation(async (_b, k) => k !== '1.1.1.1')
+    expect((await login('07901234567')).status).toBe(429)
+    expect(m.limit).toHaveBeenCalledTimes(1)
+  })
   it('gives one answer for a wrong PIN and an unknown number', async () => {
     stored('07901234567')
     const a = await login('07901234567', '000001'), b = await login('07800000000')
@@ -43,7 +48,8 @@ describe('POST /api/rep-login', () => {
     expect(m.signIn).toHaveBeenCalledTimes(1)
   })
   it('refuses over the limit, and bad input', async () => {
-    expect((await login(undefined)).status).toBe(400)
+    for (const bad of [undefined, 'abc', '123', '9'.repeat(40)]) expect((await login(bad)).status).toBe(400)
+    expect(m.limit).not.toHaveBeenCalled()
     m.limit.mockImplementation(async (_b, k) => k === '1.1.1.1')
     expect((await login('07901234567')).status).toBe(429)
     expect(m.signIn).not.toHaveBeenCalled()

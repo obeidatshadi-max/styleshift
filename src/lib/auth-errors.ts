@@ -3,7 +3,7 @@
  * shows the code's text from the person's own dictionary, so an Arabic screen never shows English.
  */
 export const AUTH_ERROR_CODES = [
-  'tooMany', 'missing', 'badLogin', 'badCreds', 'badMobile', 'badPin', 'badEmail', 'emailTaken', 'shortPassword',
+  'tooMany', 'missing', 'badLogin', 'badCreds', 'badMobile', 'badPin', 'weakPin', 'badEmail', 'emailTaken', 'shortPassword',
   'badInvite', 'teamFull', 'joinBlocked', 'signInAfterJoin', 'network', 'generic',
 ] as const
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[number]

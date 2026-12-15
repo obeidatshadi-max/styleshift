@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 const m = vi.hoisted(() => ({ createUser: vi.fn(), deleteUser: vi.fn(), insert: vi.fn(async () => ({ error: null })) }))
-vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => true), clientIp: () => '1.1.1.1' }))
+vi.mock('@/lib/rate-limit', () => ({ clientIp: () => '1.1.1.1' }))
+vi.mock('@/lib/auth-rate-limit', () => ({ checkAuthRateLimits: vi.fn(async () => true) }))
 vi.mock('@/lib/supabase-admin', () => ({
   createAdminClient: () => ({ auth: { admin: { createUser: m.createUser, deleteUser: m.deleteUser } }, from: () => ({ insert: m.insert }) }),
 }))

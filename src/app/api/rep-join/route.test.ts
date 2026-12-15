@@ -6,7 +6,8 @@ const m = vi.hoisted(() => ({
   recovery: vi.fn(async (_email: string): Promise<unknown> => ({ data: null, error: { status: 404 } })), owners: [] as { id: string }[],
   signIn: vi.fn(async () => ({ error: null })), limit: vi.fn(async (_bucket: string) => true),
 }))
-vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: (bucket: string) => m.limit(bucket), clientIp: () => '1.1.1.1' }))
+vi.mock('@/lib/rate-limit', () => ({ clientIp: () => '1.1.1.1' }))
+vi.mock('@/lib/auth-rate-limit', () => ({ checkAuthRateLimits: (c: { bucket: string }[]) => m.limit(c[0].bucket) }))
 vi.mock('@/lib/supabase-server', () => ({ createClient: async () => ({ auth: { signInWithPassword: m.signIn } }) }))
 vi.mock('@/lib/supabase-admin', () => ({
   createAdminClient: () => ({

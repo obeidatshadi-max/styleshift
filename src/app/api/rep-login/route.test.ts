@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const m = vi.hoisted(() => ({ signIn: vi.fn(), limit: vi.fn(async (_b: string, _k: string) => true) }))
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: (b: string, k: string) => m.limit(b, k), clientIp: () => '1.1.1.1' }))
 vi.mock('@/lib/supabase-server', () => ({ createClient: async () => ({ auth: { signInWithPassword: m.signIn } }) }))
+// The database counter is missing here, so these also cover the fallback.
+vi.mock('@/lib/supabase-admin', () => ({ createAdminClient: () => { throw new Error('no database') } }))
 import { POST } from './route'
 
 afterEach(() => { vi.clearAllMocks(); m.limit.mockImplementation(async () => true) })

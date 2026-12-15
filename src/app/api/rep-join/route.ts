@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { createClient } from '@/lib/supabase-server'
-import { checkRateLimit, clientIp } from '@/lib/rate-limit'
+import { checkAuthRateLimits } from '@/lib/auth-rate-limit'
+import { clientIp } from '@/lib/rate-limit'
 import { canonicalMobile, isWeakPin, MOBILE_RE, olderMobileForms, repEmail, westernDigits } from '@/lib/rep-pin'
 
 const PIN_RE = /^\d{6}$/
@@ -10,7 +11,7 @@ const LEFTOVER_AFTER_MS = 2 * 60 * 1000
 
 export async function POST(request: Request) {
   // Wide enough for a whole training room on one Wi-Fi; a valid invite code is still needed.
-  if (!(await checkRateLimit('rep-join', clientIp(request), 60, 600)))
+  if (!(await checkAuthRateLimits([{ bucket: 'rep-join', key: clientIp(request), limit: 60 }])))
     return NextResponse.json({ error: 'Too many attempts. Try again in a few minutes.', code: 'tooMany' }, { status: 429 })
 
   const { name, mobile, pin: typedPin, inviteCode } = await request.json()
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
   if (!MOBILE_RE.test(normalizedMobile))
     return NextResponse.json({ error: 'Enter a valid mobile number', code: 'badMobile' }, { status: 400 })
   // One number, not just one IP: otherwise a botnet can probe which numbers already have an account.
-  if (!(await checkRateLimit('rep-join-number', normalizedMobile, 5, 600)))
+  if (!(await checkAuthRateLimits([{ bucket: 'rep-join-number', key: normalizedMobile, limit: 5 }])))
     return NextResponse.json({ error: 'Too many attempts. Try again in a few minutes.', code: 'tooMany' }, { status: 429 })
   const email = repEmail(normalizedMobile)
   const blocked = () => NextResponse.json({ error: 'We could not complete the join. If you already have an account, sign in with your PIN or ask your manager to reset it.', code: 'joinBlocked' }, { status: 409 })

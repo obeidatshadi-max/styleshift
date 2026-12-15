@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
-import { createServerTimer, withServerTiming } from '@/lib/server-timing'
 import { checkRateLimit, clientIp } from '@/lib/rate-limit'
 import { canonicalMobile, MOBILE_RE, mobileLoginForms, repEmail, westernDigits } from '@/lib/rep-pin'
 
@@ -18,7 +17,6 @@ import { canonicalMobile, MOBILE_RE, mobileLoginForms, repEmail, westernDigits }
  * registered reps.
  */
 export async function POST(request: Request) {
-  const timer = createServerTimer()
   const body = await request.json().catch(() => null)
   const mobile = typeof body?.mobile === 'string' ? body.mobile.trim() : ''
   const pin = typeof body?.pin === 'string' ? westernDigits(body.pin.trim()) : ''
@@ -32,13 +30,13 @@ export async function POST(request: Request) {
   // Per IP first, and on its own: a blocked address must not go on using up other people's numbers,
   // or it could lock any rep out. It allows a training room that shares one address. Per number is
   // what stops someone guessing one rep's PIN from many addresses.
-  if (!(await timer.time('ip', () => checkRateLimit('rep-login', clientIp(request), 30, 600))) || !(await timer.time('num', () => checkRateLimit('rep-login-number', number, 8, 600))))
+  if (!(await checkRateLimit('rep-login', clientIp(request), 30, 600)) || !(await checkRateLimit('rep-login-number', number, 8, 600)))
     return NextResponse.json({ error: 'Too many attempts. Try again in a few minutes.', code: 'tooMany' }, { status: 429 })
 
   const supabase = await createClient()
   for (const form of mobileLoginForms(mobile)) {
-    const { error } = await timer.time('auth', () => supabase.auth.signInWithPassword({ email: repEmail(form), password: pin }))
-    if (!error) return withServerTiming(NextResponse.json({ ok: true }), timer)
+    const { error } = await supabase.auth.signInWithPassword({ email: repEmail(form), password: pin })
+    if (!error) return NextResponse.json({ ok: true })
     // Only a refused login is worth trying under the number's older form. Anything else (Auth down,
     // Auth's own rate limit) must not be reported as a wrong PIN.
     if (error.status === 429)

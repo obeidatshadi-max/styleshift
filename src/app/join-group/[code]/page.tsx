@@ -32,7 +32,7 @@ export default function JoinGroupPage() {
       if (!res.ok) { setStatus('error'); setMessage(data.error); return }
       setGroupName(data.group?.name ?? '')
       setStatus('done')
-      setTimeout(() => { router.push('/play'); router.refresh() }, 1400)
+      setTimeout(() => router.push('/play'), 1400)
     })()
   }, [code, router])
 

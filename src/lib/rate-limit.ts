@@ -16,6 +16,11 @@ interface Counter { count: number; resetAt: number }
  * `limit`). A CAS loss just means another request updated the counter first
  * — retry with a fresh read.
  *
+ * Reads must be strongly consistent. The default (eventual) read comes from an edge cache that can
+ * hold the previous etag for a while after a write, so the compare-and-swap lost against our own last
+ * write: each retry cost ~0.6 s, and five stale reads in a row blocked someone who was under the limit
+ * (measured on Netlify 2026-12-15).
+ *
  * Fail behavior: a store error is only benign on a real Netlify deploy's own
  * missing/misconfigured store, which should never happen — so on Netlify
  * (`process.env.NETLIFY` set) an error fails CLOSED (blocks the request)
@@ -36,7 +41,7 @@ export async function checkRateLimit(
 
   let store: ReturnType<typeof getStore>
   try {
-    store = getStore('rate-limits')
+    store = getStore({ name: 'rate-limits', consistency: 'strong' })
   } catch {
     return !onNetlify
   }

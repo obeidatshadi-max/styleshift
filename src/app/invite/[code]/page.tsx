@@ -48,7 +48,7 @@ export default function InvitePage() {
     if (!r.ok) { setStatus('idle'); setSoloError(t(r.error)); return }
     setStatus('done')
     setMessage(t('join.welcome', { name: r.companyName }))
-    setTimeout(() => { router.push('/play'); router.refresh() }, 700)
+    setTimeout(() => router.push('/play'), 700)
   }
 
   // Top of the invite funnel: an anonymous visitor landing on their manager's
@@ -70,10 +70,7 @@ export default function InvitePage() {
     // Session cookie is already set by the server — nothing left to do here.
     setStatus('done')
     setMessage(t('join.welcome', { name: String(r.data.company_name ?? '') }))
-    setTimeout(() => {
-      router.push('/play')
-      router.refresh()
-    }, 700)
+    setTimeout(() => router.push('/play'), 700)
   }
 
   const inputStyle: React.CSSProperties = {

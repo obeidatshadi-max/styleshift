@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canonicalMobile, generatePin, isMobileRepEmail, isWeakPin, mobileFromEmail } from './rep-pin'
+import { canonicalMobile, generatePin, mobileLoginForms, olderMobileForms, isMobileRepEmail, isWeakPin, mobileFromEmail } from './rep-pin'
 
 describe('rep login email', () => {
   it('recognises the hidden mobile login and reads the number back', () => {
@@ -62,5 +62,19 @@ describe('canonicalMobile', () => {
   it('leaves other numbers as typed, and drops the hidden marks of a number copied from an Arabic chat', () => {
     expect(canonicalMobile('+20 100 123 4567')).toBe('201001234567')
     expect(canonicalMobile('\u202a0790-123-4567\u202c')).toBe('07901234567')
+  })
+})
+
+describe('one number, one identity', () => {
+  const prefixes = ['', '0', '00', '000', '0000', '00000', '964', '9640', '00964', '009640', '0000964', '962', '9620', '00962', '009620', '20', '0020', '000020']
+  const spellings = prefixes.flatMap(p => ['7901234567', '791234567', '1001234567'].map(n => p + n))
+  it('every login a spelling can reach counts against the same limit key', () => {
+    for (const s of spellings) for (const form of mobileLoginForms(s)) expect(canonicalMobile(form), `${s} -> ${form}`).toBe(canonicalMobile(s))
+  })
+  it('join looks up every older spelling with at most one international 00', () => {
+    for (const s of spellings.filter(x => !x.startsWith('0000'))) {
+      const main = canonicalMobile(s)
+      expect([main, ...olderMobileForms(main)], s).toContain(s)
+    }
   })
 })

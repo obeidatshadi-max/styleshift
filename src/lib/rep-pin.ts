@@ -18,7 +18,7 @@ const typedNumber = (mobile: string) =>
  * become 0790…; Jordan (+962) works the same way. Any other country keeps its digits as typed.
  */
 export function canonicalMobile(mobile: string): string {
-  const n = typedNumber(mobile).replace(/^00/, '')
+  const n = typedNumber(mobile).replace(/^(?:00)+/, '')
   const local = /^(?:964)?0?(7\d{9})$/.exec(n) ?? /^(?:962)?0?(7\d{8})$/.exec(n)
   return local ? `0${local[1]}` : n
 }
@@ -26,21 +26,23 @@ export function canonicalMobile(mobile: string): string {
 /** A full phone number in digits, once canonicalMobile has cleaned it. */
 export const MOBILE_RE = /^\d{8,15}$/
 
-/** Other ways the same number may be stored, from before numbers were unified: 964790…, 790…, 00964790…. */
+/** Every other way the same number may be stored, from before numbers were unified, the usual ones
+ * (964790…, 790…, 00964790…) first. Each of them is a spelling canonicalMobile turns into `canonical`. */
 export function olderMobileForms(canonical: string): string[] {
   const country = /^07\d{9}$/.test(canonical) ? '964' : /^07\d{8}$/.test(canonical) ? '962' : null
-  if (!country) return []
+  if (!country) return [`00${canonical}`]
   const rest = canonical.slice(1)
-  return [`${country}${rest}`, rest, `00${country}${rest}`]
+  return [`${country}${rest}`, rest, `00${country}${rest}`, `${country}0${rest}`, `00${country}0${rest}`, `00${rest}`, `00${canonical}`]
 }
 
 /**
- * The logins a number may have, most likely first. Accounts made before numbers were unified are
+ * The logins to try for a number, most likely first; rare older spellings open when typed the same
+ * way again, so a wrong PIN does not cost eight tries. Accounts made before numbers were unified are
  * stored exactly as they were typed on the invite page, so those forms must keep working.
  */
 export function mobileLoginForms(mobile: string): string[] {
   const main = canonicalMobile(mobile)
-  return [...new Set([main, typedNumber(mobile), ...olderMobileForms(main)])]
+  return [...new Set([main, typedNumber(mobile), ...olderMobileForms(main).slice(0, 3)])]
 }
 
 export const repEmail = (mobile: string) => `${mobile}${REP_EMAIL_DOMAIN}`

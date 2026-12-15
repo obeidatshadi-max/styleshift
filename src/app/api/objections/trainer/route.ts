@@ -114,13 +114,25 @@ export async function POST(request: Request) {
   if (Object.keys(patch).length === 0) return json({ error: 'Nothing to change.' }, 400)
   patch.reviewed_at = new Date().toISOString()
 
-  const { data, error } = await createAdminClient()
-    .from('workshop_objections')
-    .update(patch)
-    .eq('id', body.id)
-    .select(COLUMNS)
+  const admin = createAdminClient()
+  let update = admin.from('workshop_objections').update(patch).eq('id', body.id)
+  // The trainer cannot change these rep fields, so the page sends what it showed: if the rep
+  // edited them meanwhile, nothing is saved and the trainer gets the new version.
+  const seen = body.seen as Record<string, unknown> | undefined
+  if (seen !== undefined) {
+    if (!seen || typeof seen !== 'object' || typeof seen.rebuttal !== 'string' || typeof seen.code_switch !== 'boolean' ||
+        (seen.outcome !== null && typeof seen.outcome !== 'string'))
+      return json({ error: 'Bad request' }, 400)
+    update = update.eq('rebuttal', seen.rebuttal).eq('code_switch', seen.code_switch)
+    update = seen.outcome === null ? update.is('outcome', null) : update.eq('outcome', seen.outcome)
+  }
+  const { data, error } = await update.select(COLUMNS)
   if (error) return json({ error: 'Could not save. Try again.' }, 500)
-  if (!data?.length) return json({ error: 'Not found' }, 404)
+  if (!data?.length) {
+    const { data: now } = seen ? await admin.from('workshop_objections').select(COLUMNS).eq('id', body.id) : { data: null }
+    if (now?.length) return json({ error: 'The rep just changed this entry. Check it again.', objection: now[0] }, 409)
+    return json({ error: 'Not found' }, 404)
+  }
   const saved = data[0] as Record<string, unknown>
   // A rejected entry is never used, so its voice recording is deleted.
   if (patch.review_status === 'rejected' && saved.audio_path) {

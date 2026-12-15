@@ -48,6 +48,9 @@ it('serves the classroom arena page and its self-authenticating API without a se
 })
 it('serves the workshop objection bank page and its API without a session', () => {
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/objections.html' })).toBe(false)
+  expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/objections' })).toBe(false)
+  expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/objections-trainer' })).toBe(false)
+  expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/objections-other' })).toBe(true)
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/api/objections' })).toBe(false)
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/objections-trainer.html' })).toBe(false)
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/api/objections/trainer' })).toBe(false)

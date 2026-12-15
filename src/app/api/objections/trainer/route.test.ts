@@ -28,6 +28,7 @@ function fakeDb() {
         limit: () => q,
         update: (p: Row) => { op = 'update'; payload = p; return q },
         eq: (c: string, v: unknown) => { filters.push([c, v]); return q },
+        is: (c: string, v: unknown) => { filters.push([c, v]); return q },
         run() {
           const hit = rows.filter(r => filters.every(([c, v]) => r[c] === v))
           if (op === 'update') hit.forEach(r => Object.assign(r, payload))
@@ -239,5 +240,27 @@ describe('trainer corrects the real reason', () => {
     expect((await review({ id: r.id, real_reason: 'price' })).status).toBe(400)
     expect((await review({ id: r.id, kind: 'objection', real_reason: 'price' })).status).toBe(400)
     expect(r.real_reason).toBeNull()
+  })
+})
+
+describe('approving only what the trainer saw', () => {
+  const seen = { rebuttal: 'رد', outcome: null, code_switch: false }
+  it('approves when the rep fields are unchanged', async () => {
+    const r = row(); rows = [r]
+    expect((await review({ id: r.id, status: 'approved', seen })).status).toBe(200)
+    expect(r.review_status).toBe('approved')
+  })
+  it('saves nothing and returns the new version when the rep changed the reply, result or mix', async () => {
+    for (const change of [{ rebuttal: 'جديد' }, { outcome: 'yes' }, { code_switch: true }]) {
+      const r = row(change); rows = [r]
+      const { status, json } = await review({ id: r.id, status: 'approved', seen })
+      expect(status).toBe(409)
+      expect(json.objection).toMatchObject(change)
+      expect(r.review_status).toBe('pending')
+    }
+  })
+  it('refuses a malformed seen value', async () => {
+    const r = row(); rows = [r]
+    expect((await review({ id: r.id, status: 'approved', seen: {} })).status).toBe(400)
   })
 })

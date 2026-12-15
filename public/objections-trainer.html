@@ -656,6 +656,7 @@ function card(d){
     // Approving sends everything on the card: the rep may have edited the entry since this page
     // loaded, and only the wording the trainer saw may be approved.
     const patch = Object.assign({action:"review", id:d.id}, act === "approved" ? savedValues(d) : {}, sent);
+    if(act === "approved") patch.seen = {rebuttal:d.rebuttal || "", outcome:d.outcome || null, code_switch:!!d.code_switch};
     // The server accepts a real reason only together with the kind.
     if("real_reason" in patch) patch.kind = sent.kind || d.kind || "objection";
     if(act !== "save") patch.status = act;
@@ -666,6 +667,7 @@ function card(d){
     controls.forEach(x => x.disabled = false);
     if(!res.ok){
       const msg = res.json.error || "Could not save. Try again.";
+      if(res.status === 409 && res.json.objection){ Object.assign(d, res.json.objection); render(); $("boardErr").textContent = msg; return; }
       q(".saved").textContent = ""; $("boardErr").textContent = msg;
       if(el.isConnected){ let box = q(".card-err"); if(!box){ box = document.createElement("div"); box.className = "err card-err"; el.appendChild(box); } box.textContent = msg; }
       return;

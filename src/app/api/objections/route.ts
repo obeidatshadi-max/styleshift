@@ -139,9 +139,15 @@ export async function POST(request: Request) {
       .eq('id', body.id)
       .eq('owner_hash', owner)
       .eq('review_status', 'pending')
-      .select('id')
+      .select('id, audio_path')
     if (error) return json({ error: 'Could not delete. Try again.' }, 500)
     if (!gone?.length) return json({ error: LOCKED }, 409)
+    // A recording linked after the first look was not removed above.
+    const late = (gone[0] as { audio_path?: string }).audio_path
+    if (late && late !== row.audio_path) {
+      const { error: lateError } = await admin.storage.from(OBJECTION_AUDIO_BUCKET).remove([late])
+      if (lateError) console.error('[objections] recording left behind after delete', late)
+    }
     return json({ ok: true })
   }
 

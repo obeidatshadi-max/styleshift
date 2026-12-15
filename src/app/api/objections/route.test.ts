@@ -9,6 +9,7 @@ import { GET, POST } from './route'
 type Row = Record<string, unknown>
 let rows: Row[]
 const removeAudio = vi.fn()
+let beforeDelete = () => {}
 
 /** Just the query-builder calls the route makes, over an in-memory table. */
 function fakeDb() {
@@ -39,6 +40,7 @@ function fakeDb() {
             return { data: pick([row]), error: null }
           }
           if (op === 'delete') {
+            beforeDelete()
             const hit = match()
             rows = rows.filter(r => !hit.includes(r))
             return { data: pick(hit), error: null }
@@ -81,6 +83,7 @@ beforeEach(() => {
   vi.mocked(createAdminClient).mockReturnValue(fakeDb() as any)
   vi.mocked(checkRateLimit).mockResolvedValue(true)
   removeAudio.mockResolvedValue({ error: null })
+  beforeDelete = () => {}
 })
 
 describe('/api/objections product', () => {
@@ -240,6 +243,14 @@ describe('/api/objections edit and delete', () => {
     rows[0].audio_path = `${id}.webm`
     expect((await post({ action: 'delete', id })).status).toBe(200)
     expect(removeAudio).toHaveBeenCalledWith([`${id}.webm`])
+    expect(rows).toHaveLength(0)
+  })
+
+  it('removes a recording that was linked while the entry was being deleted', async () => {
+    const id = (await add()).json.objection.id
+    beforeDelete = () => { rows[0].audio_path = 'late.webm' }
+    expect((await post({ action: 'delete', id })).status).toBe(200)
+    expect(removeAudio).toHaveBeenCalledWith(['late.webm'])
     expect(rows).toHaveLength(0)
   })
 

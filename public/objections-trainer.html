@@ -653,10 +653,10 @@ function card(d){
       return;
     }
     const sent = Object.assign({}, drafts.get(d.id));
-    // Approving sends everything on the card: the rep may have edited the entry since this page
-    // loaded, and only the wording the trainer saw may be approved.
-    const patch = Object.assign({action:"review", id:d.id}, act === "approved" ? savedValues(d) : {}, sent);
-    if(act === "approved") patch.seen = {rebuttal:d.rebuttal || "", outcome:d.outcome || null, code_switch:!!d.code_switch};
+    const patch = Object.assign({action:"review", id:d.id}, sent);
+    // The rep's fields as loaded: the server refuses to save over anything the rep changed since.
+    patch.seen = {};
+    ["text_ar","product","style","kind","real_reason","context","rebuttal","outcome","code_switch"].forEach(k => { patch.seen[k] = d[k] ?? null; });
     // The server accepts a real reason only together with the kind.
     if("real_reason" in patch) patch.kind = sent.kind || d.kind || "objection";
     if(act !== "save") patch.status = act;

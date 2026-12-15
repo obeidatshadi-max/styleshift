@@ -243,20 +243,21 @@ describe('trainer corrects the real reason', () => {
   })
 })
 
-describe('approving only what the trainer saw', () => {
-  const seen = { rebuttal: 'رد', outcome: null, code_switch: false }
+describe('saving only over what the trainer saw', () => {
+  const seen = { text_ar: 'غالي', product: '', style: 'driver', kind: 'objection', real_reason: null, context: '', rebuttal: 'رد', outcome: null, code_switch: false }
   it('approves when the rep fields are unchanged', async () => {
-    const r = row(); rows = [r]
-    expect((await review({ id: r.id, status: 'approved', seen })).status).toBe(200)
-    expect(r.review_status).toBe('approved')
+    const r = row({ product: '' }); rows = [r]
+    expect((await review({ id: r.id, status: 'approved', text_ar: 'غالي كلش', seen })).status).toBe(200)
+    expect(r).toMatchObject({ review_status: 'approved', text_ar: 'غالي كلش' })
   })
-  it('saves nothing and returns the new version when the rep changed the reply, result or mix', async () => {
-    for (const change of [{ rebuttal: 'جديد' }, { outcome: 'yes' }, { code_switch: true }]) {
-      const r = row(change); rows = [r]
-      const { status, json } = await review({ id: r.id, status: 'approved', seen })
+  it('saves nothing and returns the new version when the rep changed anything', async () => {
+    for (const change of [{ text_ar: 'والله غالي' }, { kind: 'excuse', real_reason: 'price' }, { product: 'Concor' }, { rebuttal: 'جديد' }, { outcome: 'yes' }, { code_switch: true }]) {
+      const r = row({ product: '', ...change }); rows = [r]
+      const { status, json } = await review({ id: r.id, status: 'approved', text_ar: 'نص المدرب', seen })
       expect(status).toBe(409)
       expect(json.objection).toMatchObject(change)
-      expect(r.review_status).toBe('pending')
+      expect(r).toMatchObject({ review_status: 'pending', ...change })
+      expect(r.text_ar).not.toBe('نص المدرب')
     }
   })
   it('refuses a malformed seen value', async () => {

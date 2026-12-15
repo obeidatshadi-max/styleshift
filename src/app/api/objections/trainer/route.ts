@@ -17,6 +17,8 @@ const STATUSES = ['pending', 'approved', 'rejected'] as const
 const COLUMNS =
   'id, product, style, kind, real_reason, outcome, text_ar, context, rebuttal, code_switch, realism, created_at, review_status, trainer_realism, trainer_note, reviewed_at, audio_path'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** Everything a rep can edit while an entry waits for review. */
+const REP_FIELDS = ['text_ar', 'product', 'style', 'kind', 'real_reason', 'context', 'rebuttal', 'outcome', 'code_switch'] as const
 const LIMITS = { text_ar: 500, context: 120, trainer_note: 300 }
 const MIN_KEY_LENGTH = 16
 /** How long a trainer's play link to a recording works. */
@@ -116,15 +118,17 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient()
   let update = admin.from('workshop_objections').update(patch).eq('id', body.id)
-  // The trainer cannot change these rep fields, so the page sends what it showed: if the rep
-  // edited them meanwhile, nothing is saved and the trainer gets the new version.
+  // The page sends the rep's fields as it loaded them. If the rep edited any of them meanwhile,
+  // nothing is saved and the trainer gets the new version, so no newer wording is overwritten.
   const seen = body.seen as Record<string, unknown> | undefined
   if (seen !== undefined) {
-    if (!seen || typeof seen !== 'object' || typeof seen.rebuttal !== 'string' || typeof seen.code_switch !== 'boolean' ||
-        (seen.outcome !== null && typeof seen.outcome !== 'string'))
-      return json({ error: 'Bad request' }, 400)
-    update = update.eq('rebuttal', seen.rebuttal).eq('code_switch', seen.code_switch)
-    update = seen.outcome === null ? update.is('outcome', null) : update.eq('outcome', seen.outcome)
+    if (!seen || typeof seen !== 'object') return json({ error: 'Bad request' }, 400)
+    for (const k of REP_FIELDS) {
+      const v = seen[k]
+      if (v === null) update = update.is(k, null)
+      else if (typeof v === 'string' || typeof v === 'boolean') update = update.eq(k, v)
+      else return json({ error: 'Bad request' }, 400)
+    }
   }
   const { data, error } = await update.select(COLUMNS)
   if (error) return json({ error: 'Could not save. Try again.' }, 500)

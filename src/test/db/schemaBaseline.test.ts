@@ -94,8 +94,8 @@ describe('migration history map', () => {
     // Server scoring functions and lock applied 2026-11-27.
     // Objection Bank trainer review fields: waiting for the owner (2026-12-01). Unverified style: waiting (2026-12-02). Kind/real reason/outcome: applied by the owner 2026-12-06.
     // Product: applied by the owner 2026-12-07.
-    // Sign-in try counter: waiting for the owner (2026-12-15).
+    // Sign-in try counter: applied by the owner 2026-12-15.
     // Key message attempt spoken flag: applied by the owner 2026-12-05.
-    expect(notApplied).toEqual(['20261127150000_workshop_objections_owner.sql', '20261201120000_workshop_objections_review.sql', '20261201130000_workshop_objections_audio.sql', '20261202120000_workshop_objections_unverified.sql', '20261215120000_auth_rate_limits.sql'])
+    expect(notApplied).toEqual(['20261127150000_workshop_objections_owner.sql', '20261201120000_workshop_objections_review.sql', '20261201130000_workshop_objections_audio.sql', '20261202120000_workshop_objections_unverified.sql'])
   })
 })

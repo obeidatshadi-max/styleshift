@@ -55,6 +55,15 @@ describe('POST /api/rep-join: a new rep', () => {
     expect(m.updateUserById).not.toHaveBeenCalled()
   })
 
+  it('stores one form of the number and a plain-digit PIN, whatever keyboard typed them', async () => {
+    m.createUser.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null })
+    m.insert.mockResolvedValue({ error: null })
+    for (const mobile of ['+964 790 123 4567', '٠٧٩٠١٢٣٤٥٦٧', '7901234567']) {
+      expect((await join({ mobile, pin: '٤٨٢٩١٣' })).status).toBe(200)
+      expect(m.createUser.mock.lastCall![0]).toMatchObject({ email: '07901234567@s.styleshift.rep', password: '482913' })
+    }
+  })
+
   it('does NOT delete the login when someone else claimed the profile first: the winner owns it', async () => {
     m.createUser.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null })
     m.insert.mockResolvedValue({ error: { message: 'duplicate key', code: '23505' } })

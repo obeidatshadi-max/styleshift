@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerTimer } from '@/lib/server-timing'
+import { loginFor, safeRedirect } from '@/lib/safe-redirect'
 
 export async function proxy(request: NextRequest) {
   // This function checks its own Bearer token; do not turn JSON into login HTML.
@@ -48,16 +49,14 @@ export async function proxy(request: NextRequest) {
   if (process.env.NODE_ENV !== 'production') publicPaths.push('/dev/')
   // '/' is the public landing page; match it exactly, since every path starts with '/'.
   if (!user && path !== '/' && !publicPaths.some(p => path.startsWith(p))) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/login'
-    return NextResponse.redirect(url)
+    // Remember the page they wanted. /play is where sign-in leads anyway, and an API call has no page.
+    const wanted = path.startsWith('/api') || path === '/play' ? null : safeRedirect(path + request.nextUrl.search)
+    return NextResponse.redirect(new URL(wanted ? loginFor(wanted) : '/login', request.url))
   }
 
-  // Authenticated on /login → /play
+  // Authenticated on /login → the page they were after, else /play
   if (user && path.startsWith('/login')) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/play'
-    return NextResponse.redirect(url)
+    return NextResponse.redirect(new URL(safeRedirect(request.nextUrl.searchParams.get('redirect')) ?? '/play', request.url))
   }
 
   // Profile-based checks — skip for API routes, onboarding, and invite pages

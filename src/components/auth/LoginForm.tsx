@@ -7,8 +7,13 @@ import LangToggle from '@/components/LangToggle'
 import ThemeToggle from '@/components/ThemeToggle'
 import ForgotPasswordForm from './ForgotPasswordForm'
 import PasswordInput from './PasswordInput'
+import { authErrorKey, postAuth, supabaseErrorCode } from '@/lib/auth-errors'
+import { parseInviteCode } from '@/lib/invite-code'
+import { safeRedirect } from '@/lib/safe-redirect'
 
 const STYLE_COLOR: Record<string, string> = { driver:'var(--purple)', expressive:'var(--green)', amiable:'var(--pink)', analytical:'var(--cyan)' }
+
+type SignupKind = 'invite' | 'solo' | 'manager'
 
 export default function LoginForm() {
   const supabase = createClient()
@@ -18,30 +23,34 @@ export default function LoginForm() {
   const { STYLES, STYLE_ORDER } = useStyleData()
 
   // The home page links straight to the right form: /login?tab=manager&mode=signup and so on.
-  const startTab = searchParams.get('tab') === 'manager' ? 'manager' : 'rep'
-  const startRepMode = searchParams.get('rep') === 'individual' ? 'individual' : 'mobile'
-  const [tab, setTab] = useState<'rep' | 'manager'>(startTab)
-  const [repMode, setRepMode] = useState<'mobile' | 'individual'>(startRepMode)
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>(
+    ['signup', 'invite'].includes(searchParams.get('mode') ?? '') ? 'signup' : 'login')
+  // Who is signing up. Null shows the three choices first.
+  const [who, setWho] = useState<SignupKind | null>(
+    searchParams.get('mode') === 'invite' ? 'invite'
+      : searchParams.get('tab') === 'manager' ? 'manager'
+      : searchParams.get('rep') === 'individual' ? 'solo' : null)
+  // One box for everyone: a mobile number (rep from a team, PIN) or an email (password).
+  const [login, setLogin] = useState('')
+  const [secret, setSecret] = useState('')
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>(
-    searchParams.get('mode') === 'signup' && (startTab === 'manager' || startRepMode === 'individual') ? 'signup' : 'login')
-  const [mobile, setMobile] = useState('')
-  const [pin, setPin] = useState('')
+  const [inviteText, setInviteText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [howOpen, setHowOpen] = useState(false)
 
-  // Every place the visible form changes shape (rep/manager tab, mobile/individual
-  // sub-tab, login/signup toggle) must drop whatever error or in-flight loading
-  // state belonged to the form the user just left — otherwise a stale "sign-in
-  // failed" or a stuck spinner from one context bleeds into an unrelated one.
-  function resetTransientState() {
-    setError(null)
-    setLoading(false)
-    setMode('login')
-    setPin('')
+  const isEmail = login.includes('@')
+  const looksLikeMobile = !isEmail && /[\d\u0660-\u0669\u06F0-\u06F9]/.test(login)
+  const redirect = safeRedirect(searchParams.get('redirect'))
+
+  // Changing form drops the error and spinner that belonged to the one the person just left.
+  function show(next: 'login' | 'signup' | 'forgot', kind: SignupKind | null = null) {
+    setMode(next); setWho(kind); setError(null); setLoading(false)
   }
+  function fail(code: unknown) { setError(t(authErrorKey(code))); setLoading(false) }
+  function go(path: string) { router.push(path); router.refresh() }
 
   useEffect(() => {
     const failure = searchParams.get('confirm_error')
@@ -64,89 +73,58 @@ export default function LoginForm() {
     }
   }, [t])
 
-  // Mobile + PIN sign-in. The server route signs in with the PIN as the
-  // account's Supabase password and writes the session cookie directly — no
-  // token ever passes through client state.
-  async function handleRepLogin(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setLoading(true)
-
-    const res = await fetch('/api/rep-login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mobile, pin }),
-    })
-    const data = await res.json()
-    if (!res.ok) {
-      setError(data.error)
-      setLoading(false)
-      return
-    }
-
-    const redirect = searchParams.get('redirect') || '/play'
-    router.push(redirect)
-    router.refresh()
+  // Returns the error code, or null when the person is signed in.
+  async function emailSignIn(address: string, pass: string): Promise<string | null> {
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: address, password: pass })
+      return error ? supabaseErrorCode(error) : null
+    } catch { return 'network' }
   }
 
-  async function handleRepIndividualAuth(e: React.FormEvent) {
+  async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+    if (!isEmail && !looksLikeMobile) { fail('badLogin'); return }
     setLoading(true)
-    if (mode === 'signup') {
-      // Same server-side pattern as manager signup: creates an already-confirmed
-      // account (no email sent), then signs straight in. Unlike /api/rep-join,
-      // there's no invite code — this is a solo account with no company_id,
-      // not attached to any manager's team.
-      const res = await fetch('/api/rep-signup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      })
-      const data = await res.json()
-      if (!res.ok) { setError(data.error); setLoading(false); return }
-      const { error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error) { setError(error.message); setLoading(false); return }
-      const redirect = searchParams.get('redirect') || '/play'
-      router.push(redirect)
-      router.refresh()
+    if (isEmail) {
+      const code = await emailSignIn(login.trim(), secret)
+      if (code) { fail(code); return }
+      // Managers want their team. The proxy sends anyone who is not a manager on to /play.
+      go(redirect ?? '/dashboard')
       return
     }
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) { setError(error.message); setLoading(false); return }
-    const redirect = searchParams.get('redirect') || '/play'
-    router.push(redirect)
-    router.refresh()
+    // The server signs in with the PIN and writes the session cookie itself: no token ever
+    // passes through client state.
+    const r = await postAuth('/api/rep-login', { mobile: login, pin: secret })
+    if (!r.ok) { fail(r.code); return }
+    go(redirect ?? '/play')
   }
 
-  async function handleManagerLogin(e: React.FormEvent) {
+  async function handleSignup(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
-    setLoading(true)
-    if (mode === 'signup') {
-      // Create the account server-side (already-confirmed, no email sent), then
-      // sign straight in. Avoids Supabase's built-in email rate limit entirely.
-      const res = await fetch('/api/manager-signup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      })
-      const data = await res.json()
-      if (!res.ok) { setError(data.error); setLoading(false); return }
-      const { error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error) { setError(error.message); setLoading(false); return }
-      const redirect = searchParams.get('redirect') || '/play'
-      router.push(redirect)
-      router.refresh()
+    if (who === 'invite') {
+      const code = parseInviteCode(inviteText)
+      if (!code) { setError(t('joinTeam.err.format')); return }
+      setLoading(true)
+      router.push(`/invite/${code}`)
       return
     }
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) { setError(error.message); setLoading(false); return }
-    // A manager signing in wants their team, not the practice game. If the
-    // account is not a manager after all, the proxy sends /dashboard on to /play.
-    const redirect = searchParams.get('redirect') || '/dashboard'
-    router.push(redirect)
-    router.refresh()
+    if (password.length < 6) { fail('shortPassword'); return }
+    setLoading(true)
+    const address = email.trim()
+    // The account is created ready to use (no confirmation email), then signed straight in.
+    const r = who === 'manager'
+      ? await postAuth('/api/manager-signup', { email: address, password })
+      : await postAuth('/api/rep-signup', { email: address, password, name })
+    const taken = !r.ok && r.code === 'emailTaken'
+    if (!r.ok && !taken) { fail(r.code); return }
+    const code = await emailSignIn(address, password)
+    // Already registered: the right password simply signs them in; otherwise say the email is taken.
+    if (code) { fail(taken && code === 'badCreds' ? 'emailTaken' : code); return }
+    if (taken) { go(redirect ?? '/dashboard'); return }
+    // A new manager has no team yet, so the next step is naming it, not the practice game.
+    go(who === 'manager' ? '/onboarding' : redirect ?? '/play')
   }
 
   const inputStyle: React.CSSProperties = {
@@ -161,6 +139,19 @@ export default function LoginForm() {
     boxShadow: 'var(--glow-cyan)', touchAction: 'manipulation', width: '100%',
   }
 
+  const btnSecondary: React.CSSProperties = {
+    background: 'transparent', color: 'var(--ink)', border: '1px solid var(--line)', borderRadius: 10, padding: '12px 18px',
+    fontFamily: 'var(--sans)', fontSize: 16, cursor: 'pointer', touchAction: 'manipulation', width: '100%',
+  }
+  const linkStyle: React.CSSProperties = {
+    background: 'transparent', border: 'none', color: 'var(--cyan)', fontSize: 15, cursor: 'pointer',
+    fontFamily: 'var(--sans)', textAlign: 'start', padding: '6px 0', touchAction: 'manipulation',
+  }
+  const formStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 14 }
+  const labelStyle: React.CSSProperties = { fontSize: 15, color: 'var(--ink-dim)' }
+  const hintStyle: React.CSSProperties = { color: 'var(--ink-dim)', fontSize: 14, lineHeight: 1.5, margin: 0 }
+  const errorLine = error && <p role="alert" style={{ color: 'var(--red)', fontSize: 16, lineHeight: 1.5, margin: 0 }}>{error}</p>
+
   return (
     <div className="field-ui login-screen" style={{ position: 'relative', zIndex: 1, maxWidth: 440, margin: '0 auto', padding: '40px 20px 80px' }}>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 20 }}>
@@ -174,133 +165,60 @@ export default function LoginForm() {
         <p style={{ color: 'var(--ink-dim)', fontSize: 16, marginTop: 8, letterSpacing: 'normal', textTransform: 'none' }}>{t('tagline')}</p>
       </div>
 
-      {/* Tab switcher */}
-      <div style={{ display: 'flex', gap: 6, marginBottom: 14, background: 'var(--surface-subtle)', borderRadius: 10, padding: 4 }}>
-        {(['rep', 'manager'] as const).map(t2 => (
-          <button
-            key={t2}
-            onClick={() => { setTab(t2); resetTransientState() }}
-            style={{
-              flex: 1, padding: '9px 0', border: 'none', borderRadius: 8,
-              fontFamily: 'var(--mono)', fontSize: 14, letterSpacing: 'normal', textTransform: 'none',
-              cursor: 'pointer', transition: 'all .15s',
-              background: tab === t2 ? 'var(--cyan)' : 'transparent',
-              color: tab === t2 ? 'var(--on-accent)' : 'var(--ink-dim)',
-              fontWeight: tab === t2 ? 700 : 400,
-            }}
-          >
-            {t2 === 'rep' ? t('login.repTab') : t('login.managerTab')}
-          </button>
-        ))}
-      </div>
-
       <div style={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 16, padding: 24, boxShadow: 'var(--shadow)' }}>
-        {tab === 'rep' ? (
-          <>
-            <div style={{ display: 'flex', gap: 16, marginBottom: 16 }}>
-              {(['mobile', 'individual'] as const).map(m => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => { setRepMode(m); resetTransientState() }}
-                  style={{
-                    background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
-                    fontFamily: 'var(--mono)', fontSize: 14, letterSpacing: 'normal', textTransform: 'none',
-                    color: repMode === m ? 'var(--cyan)' : 'var(--ink-dim)',
-                    borderBottom: repMode === m ? '2px solid var(--cyan)' : '2px solid transparent',
-                    paddingBottom: 4,
-                  }}
-                >
-                  {m === 'mobile' ? t('login.repModeMobile') : t('login.repModeIndividual')}
-                </button>
-              ))}
-            </div>
-            {repMode === 'mobile' ? (
-              <form onSubmit={handleRepLogin} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div style={{ fontFamily: 'var(--mono)', fontSize: 14, letterSpacing: 'normal', textTransform: 'none', color: 'var(--ink-dim)' }}>
-                  {t('login.mobileLabel')}
-                </div>
-                <input
-                  type="tel"
-                  value={mobile}
-                  onChange={e => setMobile(e.target.value)}
-                  placeholder={t('join.mobilePlaceholder')}
-                  required
-                  style={inputStyle}
-                />
-                <div style={{ fontFamily: 'var(--mono)', fontSize: 14, letterSpacing: 'normal', textTransform: 'none', color: 'var(--ink-dim)' }}>
-                  {t('login.pinLabel')}
-                </div>
-                <PasswordInput
-                  inputMode="numeric"
-                  autoComplete="current-password"
-                  maxLength={6}
-                  value={pin}
-                  onChange={setPin}
-                  placeholder={t('login.pinPlaceholder')}
-                  ariaLabel={t('login.pinLabel')}
-                  required
-                  style={inputStyle}
-                />
-                {error && (
-                  <p style={{ color: 'var(--red)', fontSize: 16, fontFamily: 'var(--mono)' }}>{error}</p>
-                )}
-                <button type="submit" disabled={loading} style={btnPrimary}>
-                  {loading ? t('login.signingIn') : t('login.mobileSignIn')}
-                </button>
-                <p style={{ color: 'var(--ink-dim)', fontSize: 14, lineHeight: 1.5, margin: 0 }}>
-                  {t('login.mobileHint')}
-                </p>
-                <p style={{ color: 'var(--ink-dim)', fontSize: 14, lineHeight: 1.5, margin: 0 }}>
-                  {t('login.forgotPin')}
-                </p>
-              </form>
-            ) : mode === 'forgot' ? (
-              <ForgotPasswordForm initialEmail={email} onBack={() => { setMode('login'); setError(null) }} />
-            ) : (
-              <form onSubmit={handleRepIndividualAuth} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={t('login.email')} aria-label={t('login.email')} required style={inputStyle} />
-                <PasswordInput autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={setPassword} placeholder={t('login.password')} ariaLabel={t('login.password')} required style={inputStyle} />
-                {mode === 'login' && (
-                  <button type="button" onClick={() => { setMode('forgot'); setError(null) }}
-                    style={{ background: 'transparent', border: 'none', color: 'var(--cyan)', fontSize: 15, cursor: 'pointer', fontFamily: 'var(--sans)', textAlign: 'start', padding: 0 }}>
-                    {t('login.forgot')}
-                  </button>
-                )}
-                {error && <p style={{ color: 'var(--red)', fontSize: 16, fontFamily: 'var(--mono)' }}>{error}</p>}
-                <button type="submit" disabled={loading} style={btnPrimary}>
-                  {loading ? t('login.signingIn') : mode === 'login' ? t('login.signIn') : t('login.createAccount')}
-                </button>
-                <button type="button" onClick={() => { setMode(m => m === 'login' ? 'signup' : 'login'); setError(null) }}
-                  style={{ background: 'transparent', border: 'none', color: 'var(--ink-dim)', fontSize: 16, cursor: 'pointer', fontFamily: 'var(--sans)' }}>
-                  {mode === 'login' ? t('login.toSignup') : t('login.toLogin')}
-                </button>
-                <p style={{ color: 'var(--ink-dim)', fontSize: 14, lineHeight: 1.5, margin: 0 }}>
-                  {t('login.repIndividualHint')}
-                </p>
-              </form>
-            )}
-          </>
-        ) : mode === 'forgot' ? (
-          <ForgotPasswordForm initialEmail={email} onBack={() => { setMode('login'); setError(null) }} />
-        ) : (
-          <form onSubmit={handleManagerLogin} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={t('login.email')} aria-label={t('login.email')} required style={inputStyle} />
-            <PasswordInput autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={setPassword} placeholder={t('login.password')} ariaLabel={t('login.password')} required style={inputStyle} />
-            {mode === 'login' && (
-              <button type="button" onClick={() => { setMode('forgot'); setError(null) }}
-                style={{ background: 'transparent', border: 'none', color: 'var(--cyan)', fontSize: 15, cursor: 'pointer', fontFamily: 'var(--sans)', textAlign: 'start', padding: 0 }}>
-                {t('login.forgot')}
+        {mode === 'forgot' ? (
+          <ForgotPasswordForm initialEmail={isEmail ? login : ''} onBack={() => show('login')} />
+        ) : mode === 'login' ? (
+          <form onSubmit={handleLogin} style={formStyle}>
+            <label htmlFor="login-id" style={labelStyle}>{t('login.idLabel')}</label>
+            <input id="login-id" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+              dir="ltr" value={login} onChange={e => setLogin(e.target.value)} placeholder="07901234567" required
+              style={{ ...inputStyle, textAlign: 'start' }} />
+            <div style={labelStyle}>{looksLikeMobile ? t('login.pinLabel') : isEmail ? t('login.password') : t('login.secretLabel')}</div>
+            <PasswordInput autoComplete="current-password" inputMode={looksLikeMobile ? 'numeric' : undefined} maxLength={looksLikeMobile ? 6 : undefined} value={secret} onChange={setSecret}
+              ariaLabel={looksLikeMobile ? t('login.pinLabel') : isEmail ? t('login.password') : t('login.secretLabel')} required style={inputStyle} />
+            {errorLine}
+            <button type="submit" disabled={loading} style={btnPrimary}>{loading ? t('login.signingIn') : t('login.signIn')}</button>
+            {/* A PIN has no email to send a link to: only the manager can reset it. */}
+            {looksLikeMobile
+              ? <p style={hintStyle}>{t('login.forgotPin')}</p>
+              : <button type="button" onClick={() => show('forgot')} style={linkStyle}>{t('login.forgot')}</button>}
+            <button type="button" onClick={() => show('signup')} style={btnSecondary}>{t('login.newHere')}</button>
+          </form>
+        ) : who === null ? (
+          <div style={formStyle}>
+            <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>{t('login.whoTitle')}</h2>
+            {(['invite', 'solo', 'manager'] as const).map(k => (
+              <button key={k} type="button" onClick={() => show('signup', k)} style={{ ...btnSecondary, textAlign: 'start', padding: '14px 16px' }}>
+                <strong style={{ display: 'block', fontSize: 16 }}>{t(`login.who.${k}`)}</strong>
+                <span style={{ display: 'block', color: 'var(--ink-dim)', fontSize: 14, marginTop: 4 }}>{t(`login.who.${k}Sub`)}</span>
               </button>
+            ))}
+            <button type="button" onClick={() => show('login')} style={linkStyle}>{t('login.toLogin')}</button>
+          </div>
+        ) : (
+          <form onSubmit={handleSignup} style={formStyle}>
+            <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>{t(`login.who.${who}`)}</h2>
+            {who === 'invite' ? (
+              <>
+                <p style={hintStyle}>{t('login.inviteHint')}</p>
+                <input type="text" dir="ltr" value={inviteText} onChange={e => setInviteText(e.target.value)} maxLength={300}
+                  placeholder={t('joinTeam.placeholder')} aria-label={t('joinTeam.label')} required style={inputStyle} />
+              </>
+            ) : (
+              <>
+                {who === 'solo' && <input type="text" autoComplete="name" value={name} onChange={e => setName(e.target.value)} maxLength={80}
+                  placeholder={t('login.nameOptional')} aria-label={t('login.nameOptional')} style={inputStyle} />}
+                <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={t('login.email')} aria-label={t('login.email')} required style={inputStyle} />
+                <PasswordInput autoComplete="new-password" value={password} onChange={setPassword} placeholder={t('login.newPassword')} ariaLabel={t('login.password')} required style={inputStyle} />
+              </>
             )}
-            {error && <p style={{ color: error === t('login.checkEmail') ? 'var(--green)' : 'var(--red)', fontSize: 16, fontFamily: 'var(--mono)' }}>{error}</p>}
+            {errorLine}
             <button type="submit" disabled={loading} style={btnPrimary}>
-              {loading ? t('login.signingIn') : mode === 'login' ? t('login.signIn') : t('login.createAccount')}
+              {loading ? t('login.signingIn') : who === 'invite' ? t('login.openInvite') : t('login.createAccount')}
             </button>
-            <button type="button" onClick={() => { setMode(m => m === 'login' ? 'signup' : 'login'); setError(null) }}
-              style={{ background: 'transparent', border: 'none', color: 'var(--ink-dim)', fontSize: 16, cursor: 'pointer', fontFamily: 'var(--sans)' }}>
-              {mode === 'login' ? t('login.toSignup') : t('login.toLogin')}
-            </button>
+            <button type="button" onClick={() => show('signup')} style={linkStyle}>{t('login.otherWays')}</button>
+            <button type="button" onClick={() => show('login')} style={linkStyle}>{t('login.toLogin')}</button>
           </form>
         )}
       </div>

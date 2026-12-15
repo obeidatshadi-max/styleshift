@@ -53,18 +53,20 @@ describe('PasswordInput', () => {
 })
 
 describe('Show password on every password box', () => {
-  it('manager sign-in, rep email sign-in and the rep PIN each have one', () => {
+  it('sign-in has one for a PIN and for a password, and so does sign-up', () => {
     wrap(<LoginForm />)
-    // Rep tab opens on mobile + PIN.
+    fireEvent.change(screen.getByLabelText('Mobile number or email'), { target: { value: '07901234567' } })
     expect(screen.getAllByRole('button', { name: 'Show password' })).toHaveLength(1)
-    fireEvent.click(screen.getByText('Individual'))
+    fireEvent.change(screen.getByLabelText('Mobile number or email'), { target: { value: 'a@x.com' } })
     expect(screen.getAllByRole('button', { name: 'Show password' })).toHaveLength(1)
-    fireEvent.click(screen.getByText('Manager · Email'))
+    fireEvent.click(screen.getByText('New here? Create an account'))
+    fireEvent.click(screen.getByText('I manage a team'))
     expect(screen.getAllByRole('button', { name: 'Show password' })).toHaveLength(1)
   })
 
   it('the PIN box keeps its digits-only keyboard and 6-character limit', () => {
     wrap(<LoginForm />)
+    fireEvent.change(screen.getByLabelText('Mobile number or email'), { target: { value: '07901234567' } })
     const pin = screen.getByLabelText('PIN') as HTMLInputElement
     expect(pin.inputMode).toBe('numeric')
     expect(pin.maxLength).toBe(6)
@@ -86,10 +88,12 @@ describe('Show password on every password box', () => {
 describe('rep sign-in hint', () => {
   it('tells a rep who forgot their PIN to ask the manager, in English and Arabic', async () => {
     wrap(<LoginForm />)
+    fireEvent.change(screen.getByLabelText('Mobile number or email'), { target: { value: '07901234567' } })
     expect(screen.getByText(/Forgot your PIN\? Ask your manager to reset it/)).toBeTruthy()
     cleanup()
     localStorage.setItem('styleshift_lang', 'ar')
     wrap(<LoginForm />)
+    fireEvent.change(await screen.findByLabelText('رقم الموبايل أو البريد الإلكتروني'), { target: { value: '٠٧٩٠' } })
     expect(await screen.findByText(/نسيت الرمز السري/)).toBeTruthy()
   })
 })

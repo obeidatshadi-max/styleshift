@@ -73,3 +73,15 @@ it('shows the home page at /welcome to anyone, signed in or not', async () => {
   const res = await proxy(new NextRequest('https://style-shift.netlify.app/welcome'))
   expect(res.headers.get('location')).toBeNull()
 })
+const session = (sub: string | null) => mocks.createServerClient.mockReturnValueOnce({ auth: { getClaims: async () => ({ data: sub ? { claims: { sub } } : null }) } })
+const sentTo = async (path: string) => (await proxy(new NextRequest(`https://style-shift.netlify.app${path}`))).headers.get('location')
+it('remembers the page a signed-out person wanted, except /play and API calls', async () => {
+  session(null); expect(await sentTo('/dashboard/report?x=1')).toBe('https://style-shift.netlify.app/login?redirect=%2Fdashboard%2Freport%3Fx%3D1')
+  session(null); expect(await sentTo('/play')).toBe('https://style-shift.netlify.app/login')
+  session(null); expect(await sentTo('/api/assignments')).toBe('https://style-shift.netlify.app/login')
+})
+it('sends a signed-in person on /login to the page they wanted, never off the site', async () => {
+  session('u1'); expect(await sentTo('/login?redirect=%2Fjoin-group%2Fab')).toBe('https://style-shift.netlify.app/join-group/ab')
+  session('u1'); expect(await sentTo('/login?redirect=%2F%2Fevil.com')).toBe('https://style-shift.netlify.app/play')
+  session('u1'); expect(await sentTo('/login')).toBe('https://style-shift.netlify.app/play')
+})

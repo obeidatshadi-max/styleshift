@@ -4,18 +4,18 @@ import { checkRateLimit, clientIp } from '@/lib/rate-limit'
 import { isMobileRepEmail } from '@/lib/rep-pin'
 
 export async function POST(request: Request) {
-  if (!(await checkRateLimit('rep-signup', clientIp(request), 5, 600)))
-    return NextResponse.json({ error: 'Too many attempts. Try again in a few minutes.' }, { status: 429 })
+  if (!(await checkRateLimit('rep-signup', clientIp(request), 30, 600)))
+    return NextResponse.json({ error: 'Too many attempts. Try again in a few minutes.', code: 'tooMany' }, { status: 429 })
 
   const { email, password, name } = await request.json()
   if (!email?.trim() || !password)
-    return NextResponse.json({ error: 'Email and password required' }, { status: 400 })
+    return NextResponse.json({ error: 'Email and password required', code: 'missing' }, { status: 400 })
   // That domain is the hidden login of PIN reps; letting anyone register an address on it would let
   // them claim a colleague's mobile number in advance.
   if (isMobileRepEmail(email.trim()))
-    return NextResponse.json({ error: 'Please use a different email address.' }, { status: 400 })
+    return NextResponse.json({ error: 'Please use a different email address.', code: 'badEmail' }, { status: 400 })
   if (password.length < 6)
-    return NextResponse.json({ error: 'Password must be at least 6 characters.' }, { status: 400 })
+    return NextResponse.json({ error: 'Password must be at least 6 characters.', code: 'shortPassword' }, { status: 400 })
 
   const admin = createAdminClient()
 
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   if (error) {
     const already = /already|registered|exists/i.test(error.message)
     return NextResponse.json(
-      { error: already ? 'An account with this email already exists. Please sign in.' : error.message },
+      { error: already ? 'An account with this email already exists. Please sign in.' : error.message, code: already ? 'emailTaken' : /email/i.test(error.message) ? 'badEmail' : 'generic' },
       { status: already ? 409 : 400 }
     )
   }

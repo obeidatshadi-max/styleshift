@@ -4,6 +4,39 @@
 export const REP_EMAIL_DOMAIN = '@s.styleshift.rep'
 export const PIN_LENGTH = 6
 
+/** Arabic (٠-٩) and Persian (۰-۹) digits as 0-9: an Arabic phone keyboard types those. */
+export const westernDigits = (s: string) =>
+  s.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) & 0xf))
+
+/** The digits a person typed, without spaces, dashes, dots, brackets, plus signs or the invisible
+ * direction marks that come along when a number is copied from an Arabic chat. */
+const typedNumber = (mobile: string) =>
+  westernDigits(mobile).replace(/[\s\-().+\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+
+/**
+ * One form for one phone. 0790…, 790…, +964 790… and 00964 790… are the same Iraqi number and all
+ * become 0790…; Jordan (+962) works the same way. Any other country keeps its digits as typed.
+ */
+export function canonicalMobile(mobile: string): string {
+  const n = typedNumber(mobile).replace(/^00/, '')
+  const local = /^(?:964)?0?(7\d{9})$/.exec(n) ?? /^(?:962)?0?(7\d{8})$/.exec(n)
+  return local ? `0${local[1]}` : n
+}
+
+/**
+ * The logins a number may have, most likely first. Accounts made before numbers were unified are
+ * stored exactly as they were typed on the invite page, so those forms must keep working.
+ */
+export function mobileLoginForms(mobile: string): string[] {
+  const main = canonicalMobile(mobile)
+  const forms = [main, typedNumber(mobile)]
+  if (/^07\d{9}$/.test(main)) forms.push(`964${main.slice(1)}`)
+  if (/^07\d{8}$/.test(main)) forms.push(`962${main.slice(1)}`)
+  return [...new Set(forms)]
+}
+
+export const repEmail = (mobile: string) => `${mobile}${REP_EMAIL_DOMAIN}`
+
 export const isMobileRepEmail = (email: unknown): email is string =>
   typeof email === 'string' && email.toLowerCase().endsWith(REP_EMAIL_DOMAIN)
 

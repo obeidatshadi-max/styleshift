@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { createClient } from '@/lib/supabase-server'
 import { checkRateLimit, clientIp } from '@/lib/rate-limit'
+import { canonicalMobile, repEmail, westernDigits } from '@/lib/rep-pin'
 
 const PIN_RE = /^\d{6}$/
 const MOBILE_RE = /^\d{8,15}$/
@@ -9,14 +10,16 @@ const MOBILE_RE = /^\d{8,15}$/
 const LEFTOVER_AFTER_MS = 2 * 60 * 1000
 
 export async function POST(request: Request) {
-  if (!(await checkRateLimit('rep-join', clientIp(request), 10, 600)))
-    return NextResponse.json({ error: 'Too many attempts. Try again in a few minutes.' }, { status: 429 })
+  // Wide enough for a whole training room on one Wi-Fi; a valid invite code is still needed.
+  if (!(await checkRateLimit('rep-join', clientIp(request), 60, 600)))
+    return NextResponse.json({ error: 'Too many attempts. Try again in a few minutes.', code: 'tooMany' }, { status: 429 })
 
-  const { name, mobile, pin, inviteCode } = await request.json()
+  const { name, mobile, pin: typedPin, inviteCode } = await request.json()
+  const pin = typeof typedPin === 'string' ? westernDigits(typedPin.trim()) : ''
   if (!name?.trim() || !mobile?.trim() || !inviteCode?.trim())
-    return NextResponse.json({ error: 'Name and mobile number required' }, { status: 400 })
-  if (!PIN_RE.test(pin ?? ''))
-    return NextResponse.json({ error: 'Choose a 6-digit PIN' }, { status: 400 })
+    return NextResponse.json({ error: 'Name and mobile number required', code: 'missing' }, { status: 400 })
+  if (!PIN_RE.test(pin))
+    return NextResponse.json({ error: 'Choose a 6-digit PIN', code: 'badPin' }, { status: 400 })
 
   const admin = createAdminClient()
 
@@ -26,7 +29,7 @@ export async function POST(request: Request) {
     .eq('invite_code', inviteCode)
     .single()
   if (companyError || !company)
-    return NextResponse.json({ error: 'Invalid invite link' }, { status: 404 })
+    return NextResponse.json({ error: 'Invalid invite link', code: 'badInvite' }, { status: 404 })
 
   if (company.plan === 'free') {
     const { count } = await admin
@@ -35,18 +38,18 @@ export async function POST(request: Request) {
       .eq('company_id', company.id)
       .eq('role', 'rep')
     if ((count ?? 0) >= 10)
-      return NextResponse.json({ error: 'Team is full. Ask your manager to upgrade.' }, { status: 403 })
+      return NextResponse.json({ error: 'Team is full. Ask your manager to upgrade.', code: 'teamFull' }, { status: 403 })
   }
 
-  const normalizedMobile = mobile.replace(/[\s\-\(\)+]/g, '')
+  const normalizedMobile = canonicalMobile(mobile)
   // The number becomes part of a hidden login email, so it has to be digits only.
   if (!MOBILE_RE.test(normalizedMobile))
-    return NextResponse.json({ error: 'Enter a valid mobile number' }, { status: 400 })
+    return NextResponse.json({ error: 'Enter a valid mobile number', code: 'badMobile' }, { status: 400 })
   // One number, not just one IP: otherwise a botnet can probe which numbers already have an account.
   if (!(await checkRateLimit('rep-join-number', normalizedMobile, 5, 600)))
-    return NextResponse.json({ error: 'Too many attempts. Try again in a few minutes.' }, { status: 429 })
-  const email = `${normalizedMobile}@s.styleshift.rep`
-  const blocked = () => NextResponse.json({ error: 'We could not complete the join. If you already have an account, sign in with your PIN or ask your manager to reset it.' }, { status: 409 })
+    return NextResponse.json({ error: 'Too many attempts. Try again in a few minutes.', code: 'tooMany' }, { status: 429 })
+  const email = repEmail(normalizedMobile)
+  const blocked = () => NextResponse.json({ error: 'We could not complete the join. If you already have an account, sign in with your PIN or ask your manager to reset it.', code: 'joinBlocked' }, { status: 409 })
 
   // The PIN the rep just chose becomes their Supabase password — reuses
   // GoTrue's own hashing/verification instead of us rolling our own, and
@@ -118,7 +121,7 @@ export async function POST(request: Request) {
   const supabase = await createClient()
   const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: pin })
   if (signInError)
-    return NextResponse.json({ error: 'Account created, but sign-in failed. Try logging in.' }, { status: 500 })
+    return NextResponse.json({ error: 'Account created, but sign-in failed. Try logging in.', code: 'signInAfterJoin' }, { status: 500 })
 
   return NextResponse.json({ company_name: company.name })
 }

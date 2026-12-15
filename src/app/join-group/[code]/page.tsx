@@ -4,6 +4,7 @@ import { useRouter, useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase-browser'
 import { useT, useLang } from '@/lib/i18n'
 import LangToggle from '@/components/LangToggle'
+import { loginFor } from '@/lib/safe-redirect'
 
 export default function JoinGroupPage() {
   const router = useRouter()
@@ -60,7 +61,7 @@ export default function JoinGroupPage() {
         {status === 'loggedOut' && (
           <>
             <p style={{ color: 'var(--ink-dim)', marginBottom: 16 }}>{t('group.loginFirst')}</p>
-            <a href="/login" style={btnStyle}>{t('group.goToLogin')}</a>
+            <a href={loginFor(`/join-group/${code}`)} style={btnStyle}>{t('group.goToLogin')}</a>
           </>
         )}
         {status === 'done' && (

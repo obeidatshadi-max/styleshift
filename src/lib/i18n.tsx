@@ -96,7 +96,7 @@ const EN: Dict = {
   'group.joinEyebrow': 'Group Invite',
   'group.checking': 'Checking your session…',
   'group.joining': 'Joining group…',
-  'group.loginFirst': 'Log in first, then open this invite link again.',
+  'group.loginFirst': 'Sign in or create an account. We bring you straight back here.',
   'group.goToLogin': 'Log In',
   'group.joined': 'You joined {name}!',
   'group.backToGame': '← Back to game',
@@ -174,9 +174,7 @@ const EN: Dict = {
   'login.password': 'Password',
   'login.signIn': 'Sign In',
   'login.createAccount': 'Create Account',
-  'login.toSignup': "Don't have an account? Sign up",
   'login.toLogin': 'Already have an account? Sign in',
-  'login.checkEmail': 'Check your email to confirm your account, then sign in.',
   'login.confirmError': 'This activation link has expired or was already used. Please sign in, or sign up again to get a new link.',
   'login.show': 'Show',
   'login.hide': 'Hide',
@@ -214,7 +212,7 @@ const EN: Dict = {
   'landing.eyebrow': 'For pharma sales reps and their managers',
   'landing.title': 'Walk into every visit prepared. Walk out knowing your next step.',
   'landing.sub': 'StyleShift is your field coach. Read each doctor\'s style, shift yours to fit, and keep every promise you make.',
-  'landing.invite': 'Have an invite from your manager? Sign in with your mobile number.',
+  'landing.invite': 'Did your manager send you an invite link? Join your team here.',
   'landing.sample': 'Sample screen',
   'landing.mockTitle': 'Visit brief',
   'landing.mockDoctor': 'Sample doctor · Cardiologist',
@@ -1280,20 +1278,58 @@ const EN: Dict = {
   // own label here.
   'voice.difficulty.challenging': 'Challenging — disagrees strongly',
   // rep mobile login
-  'login.repTab': 'Rep',
-  'login.managerTab': 'Manager · Email',
-  'login.mobileLabel': 'Mobile number',
-  'login.mobileSignIn': 'Sign In',
   'login.signingIn': 'Signing you in… this can take a few seconds',
-  'login.mobileHint': 'First time? Use the invite link from your manager.',
   'login.forgotPin': 'Forgot your PIN? Ask your manager to reset it. They will give you a new 6-digit PIN to sign in with.',
-  'login.mobileLoginFailed': 'Sign-in failed. Try the invite link again.',
   'login.pinLabel': 'PIN',
-  'login.pinPlaceholder': '6-digit PIN',
-  'login.repModeMobile': 'From my manager',
-  'login.repModeIndividual': 'Individual',
-  'login.repIndividualHint': 'No manager? Create your own account and practise on your own.',
   // join via invite link
+  'login.idLabel': 'Mobile number or email',
+  'login.secretLabel': 'PIN or password',
+  'login.newPassword': 'Password (at least 6 characters)',
+  'login.nameOptional': 'Your name (optional)',
+  'login.newHere': 'New here? Create an account',
+  'login.whoTitle': 'How will you use StyleShift?',
+  'login.who.invite': 'My manager invited me',
+  'login.who.inviteSub': 'Join your team with your mobile number. No email needed.',
+  'login.who.solo': 'I practise on my own',
+  'login.who.soloSub': 'Sign up with your email. You can join a team later.',
+  'login.who.manager': 'I manage a team',
+  'login.who.managerSub': 'Create your team and invite your reps.',
+  'login.inviteHint': 'Paste the team link your manager sent you, or just the code at its end.',
+  'login.openInvite': 'Continue',
+  'login.otherWays': 'Other ways to sign up',
+  'authErr.tooMany': 'Too many tries. Wait a few minutes and try again.',
+  'authErr.missing': 'Fill in all the boxes.',
+  'authErr.badLogin': 'Type your mobile number or your email.',
+  'authErr.badCreds': 'These details do not match. Check them and try again.',
+  'authErr.badMobile': 'Enter a valid mobile number, for example 07901234567.',
+  'authErr.badPin': 'The PIN must be 6 digits.',
+  'authErr.badEmail': 'This email cannot be used. Check it or try another one.',
+  'authErr.emailTaken': 'This email already has an account. Sign in, or reset your password.',
+  'authErr.shortPassword': 'Use at least 6 characters for the password.',
+  'authErr.badInvite': 'This team link is not valid. Ask your manager for a new one.',
+  'authErr.teamFull': 'This team is full. Ask your manager.',
+  'authErr.joinBlocked': 'We could not complete the join. If you already have an account, sign in with your PIN or ask your manager to reset it.',
+  'authErr.signInAfterJoin': 'Your account is ready. Sign in with your mobile number and PIN.',
+  'authErr.network': 'No connection. Check your internet and try again.',
+  'authErr.generic': 'Something went wrong. Try again.',
+  'onb.eyebrow': 'Team setup',
+  'onb.title': 'Create your team to get started',
+  'onb.name': 'Company or team name',
+  'onb.namePlaceholder': 'e.g. Baghdad team',
+  'onb.create': 'Create team',
+  'onb.created': '✓ Team created',
+  'onb.link': 'Invite link for your reps',
+  'onb.newLink': 'Make a new link',
+  'onb.newLinkDone': '✓ New link',
+  'onb.newLinkError': 'Could not make a new link. Check your connection and try again. Your current link still works.',
+  'onb.whatsapp': 'Send on WhatsApp',
+  'onb.waText': 'Join our team on StyleShift. Open this link, then enter your name, mobile number and a 6-digit PIN: {link}',
+  'onb.copy': 'Copy link',
+  'onb.copied': '✓ Copied',
+  'onb.dashboard': 'Open dashboard',
+  'onb.shareHint': 'Reps who open this link join your team. You can find the link again on your dashboard.',
+  'onb.plan': 'Your plan',
+  'onb.planBody': 'Free plan, up to 10 reps. Contact us if you need more.',
   'join.eyebrow': 'Team Invite',
   'join.subtitle': 'Join your team',
   'join.yourName': 'Your name',
@@ -1302,7 +1338,6 @@ const EN: Dict = {
   'join.pinHint': "You'll use this PIN with your mobile number to log in next time — don't share it.",
   'join.submit': 'Join Team →',
   'join.loading': 'Joining…',
-  'join.hint': 'Your mobile number and PIN are your login — no email needed.',
   'join.alreadyHaveAccount': 'Already have an account? Log in',
   'join.welcome': 'Welcome to {name}!',
   'join.redirecting': 'Taking you to the game…',
@@ -1604,8 +1639,17 @@ function loadArabic(): Promise<Dict> {
 /** Start loading the Arabic text early (e.g. before a language switch, or in tests). */
 export function preloadArabic(): Promise<Dict> { return loadArabic() }
 
+/** The language the person chose, or on a first visit the phone's own language. */
+function startLang(): Lang {
+  if (typeof window === 'undefined') return 'en'
+  let saved: string | null = null
+  try { saved = localStorage.getItem(STORAGE_KEY) } catch { /* storage blocked */ }
+  if (saved === 'ar' || saved === 'en') return saved
+  return /^ar\b/i.test(navigator.language ?? '') ? 'ar' : 'en'
+}
+
 try {
-  if (typeof window !== 'undefined' && localStorage.getItem(STORAGE_KEY) === 'ar') void loadArabic().catch(() => { arLoading = null })
+  if (startLang() === 'ar') void loadArabic().catch(() => { arLoading = null })
 } catch { /* storage blocked */ }
 
 function format(str: string, params?: Record<string, string | number>): string {
@@ -1637,11 +1681,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     loadArabic().then(d => { setDict(d); setLangState('ar') }).catch(() => { arLoading = null })
   }, [])
 
-  // Hydrate from localStorage after mount (server renders 'en' to avoid mismatch)
-  useEffect(() => {
-    const saved = (typeof window !== 'undefined' && localStorage.getItem(STORAGE_KEY)) as Lang | null
-    if (saved === 'ar' || saved === 'en') apply(saved)
-  }, [apply])
+  // Pick the language after mount (server renders 'en' to avoid mismatch)
+  useEffect(() => { apply(startLang()) }, [apply])
 
   // Reflect language on <html> and persist
   useEffect(() => {

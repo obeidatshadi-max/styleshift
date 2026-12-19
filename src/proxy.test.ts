@@ -55,10 +55,17 @@ it('serves the workshop objection bank page and its API without a session', () =
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/objections-trainer.html' })).toBe(false)
   expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/api/objections/trainer' })).toBe(false)
 })
-it('sends the short Objection Bank addresses to their pages instead of the login', async () => {
+it('serves the Smart Questions bank pages and API without a session, but not other pages', () => {
+  for (const url of ['/thinking', '/thinking.html', '/thinking-trainer', '/thinking-trainer.html', '/api/thinking', '/api/thinking/trainer', '/api/thinking/transcribe'])
+    expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url }), url).toBe(false)
+  expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: '/thinking-other' })).toBe(true)
+})
+it('sends the short Objection Bank and Smart Questions addresses to their pages instead of the login', async () => {
   expect(await nextConfig.redirects!()).toEqual([
     { source: '/objections', destination: '/objections.html', permanent: false },
     { source: '/objections-trainer', destination: '/objections-trainer.html', permanent: false },
+    { source: '/thinking', destination: '/thinking.html', permanent: false },
+    { source: '/thinking-trainer', destination: '/thinking-trainer.html', permanent: false },
   ])
 })
 it('lets anyone open a certificate check page, while other pages still need a session', async () => {

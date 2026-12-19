@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
     return [
       { source: '/objections', destination: '/objections.html', permanent: false },
       { source: '/objections-trainer', destination: '/objections-trainer.html', permanent: false },
+      { source: '/thinking', destination: '/thinking.html', permanent: false },
+      { source: '/thinking-trainer', destination: '/thinking-trainer.html', permanent: false },
     ]
   },
   async headers() {

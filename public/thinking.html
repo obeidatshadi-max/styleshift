@@ -51,6 +51,7 @@ textarea,input[type=text],select{
   border:1px solid var(--line); border-radius:10px; padding:11px 12px; unicode-bidi:plaintext;
 }
 textarea{min-height:96px;resize:vertical}
+h1:focus,h2:focus{outline:none}
 textarea:focus,input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 label.field{display:flex;flex-direction:column;gap:6px;font-size:.9rem;color:var(--ink-soft);font-weight:500;margin-bottom:12px}
 .btn{
@@ -94,7 +95,7 @@ audio{width:100%;margin-bottom:10px}
     <button class="linkbtn" id="mineBtn" type="button" hidden>إجاباتي وخصوصيتي</button>
   </header>
   <main id="app" aria-live="polite"><p class="soft">لحظة...</p></main>
-  <p class="credit">المهارات التسع مأخوذة من المعايير الفكرية عند Richard Paul و Linda Elder، كتاب <bdi>The Miniature Guide to Critical Thinking Concepts and Tools</bdi>. الأمثلة العراقية مكتوبة للتدريب، ومو تسجيلات أو اقتباسات حقيقية.</p>
+  <p class="credit">المهارات التسع مأخوذة من المعايير الفكرية عند <bdi>Richard Paul</bdi> و<bdi>Linda Elder</bdi>، كتاب <bdi>The Miniature Guide to Critical Thinking Concepts and Tools</bdi>. الأمثلة العراقية مكتوبة للتدريب، ومو تسجيلات أو اقتباسات حقيقية.</p>
 </div>
 <script>
 "use strict";
@@ -351,7 +352,7 @@ function renderTask(task, idx, total){
     body = `<div class="situation"><small>الموقف</small>${mixed(textOf(ctx))}<br>${mixed(textOf(item))}</div>
       <p class="prompt">أي صيغة تستخدم بهالموقف؟ وليش؟</p>
       <div class="options" role="radiogroup">${regs.map(r=>`<label class="option"><input type="radio" name="reg" value="${r.code}" ${draft.register===r.code?"checked":""}><span>${mixed(textOf(r))}</span></label>`).join("")}</div>
-      <div id="finishWrap" ${draft.register==="R4"?"":"hidden"}><p class="soft">هاي بداية بس. كمّل السؤال بطريقتك:</p></div>`;
+      <div id="finishWrap" ${draft.register==="R4"?"":"hidden"}><p class="guide">هاي بداية بس. كمّل السؤال بطريقتك بالمربع اللي جوّه.</p></div>`;
   } else if(task.mode === "D"){
     body = `<div class="situation"><small>الدكتور قدامك</small>${mixed(textOf(ctx))}</div>
       <div class="card" style="padding:12px"><p style="margin:0">${mixed(textOf(item))}</p></div>
@@ -371,18 +372,18 @@ function renderTask(task, idx, total){
   screen(`
     <div class="progress" aria-hidden="true"><i style="width:${pct}%"></i></div>
     <p class="progress-label">${BLOCK_PART[task.mode]}: ${BLOCK_TITLE[task.mode]} · ${idx + 1} من ${total}</p>
-    ${task.mode !== "C" ? `<div class="row" style="margin-bottom:12px"><span class="soft">الطبيب:</span><span class="seg"><button type="button" id="fm" aria-pressed="${form==="m"}">دكتور</button><button type="button" id="ff" aria-pressed="${form==="f"}">دكتورة</button></span></div>` : ""}
+    ${task.mode === "D" ? `<div class="row" style="margin-bottom:12px"><span class="soft">الطبيب:</span><span class="seg"><button type="button" id="fm" aria-pressed="${form==="m"}">دكتور</button><button type="button" id="ff" aria-pressed="${form==="f"}">دكتورة</button></span></div>` : ""}
     <div class="card">
       ${body}
       <div id="voiceWrap" ${voiceOn && voiceServer ? "" : "hidden"}>
         <div class="recbar">
-          <button class="btn rec" id="recBtn" type="button">${isA ? "🎙️ سجّل وانت تقرا" : "🎙️ سجّل صوتك"}</button>
+          <button class="btn rec" id="recBtn" type="button" data-read="${isA ? 1 : 0}">${isA ? "🎙️ سجّل وانت تقرا" : "🎙️ سجّل صوتك"}</button>
           <span class="soft" id="recStatus" role="status"></span>
         </div>
         <audio id="player" controls hidden></audio>
       </div>
       ${isA && !(voiceOn && voiceServer) ? `<p class="msg err">هالتمرين يحتاج مايك وتحويل الصوت لنص، وهذا مو متوفر هسه. تگدر تتخطاه.</p>` : ""}
-      <label class="field" id="textWrap" ${showText || task.registers ? "" : "hidden"}>${isA ? "اللي سمعناه (صحّحه إذا بيه غلط)" : task.registers ? "" : "جوابك (اكتب أو سجّل)"}
+      <label class="field" id="textWrap" ${showText || task.registers ? "" : "hidden"}>${isA ? "اللي سمعناه (صحّحه إذا بيه غلط)" : task.registers ? "إذا تحب، شلون إنت تكولها؟ (اختياري)" : "جوابك (اكتب أو سجّل)"}
         <textarea id="answer" maxlength="1000" ${isA ? "" : ""}>${esc(draft.text || "")}</textarea></label>
       ${needsRationale ? `<label class="field">${task.registers ? "ليش اخترتها؟ (اختياري)" : "ليش اخترت تسأل الدكتور بهالطريقة؟ (اختياري)"}<textarea id="why" maxlength="600" style="min-height:70px">${esc(draft.rationale || "")}</textarea></label>` : ""}
       <div class="actions">
@@ -605,8 +606,9 @@ async function startRecording(draft, save){
   try{ voice.stream = await navigator.mediaDevices.getUserMedia({audio:true}); }
   catch(e){
     btn.disabled = false;
-    recStatus("المايك مسكّر. اسمح للمتصفح يستخدم المايك، أو اكتب جوابك.");
-    $("textWrap").hidden = false;
+    // Typing cannot stand in for read speech (part A), so only the other parts fall back to typing.
+    if(btn.dataset.read === "1") recStatus("المايك مسكّر. اسمح للمتصفح يستخدم المايك، أو تخطّى هالجملة.");
+    else { recStatus("المايك مسكّر. اسمح للمتصفح يستخدم المايك، أو اكتب جوابك."); $("textWrap").hidden = false; }
     return;
   }
   const type = pickType();
@@ -641,7 +643,11 @@ async function finishRecording(blob, draft, save){
   try{ r = await fetch(VOICE_API, { method:"POST", headers:{"X-Board-Key":KEY}, body: fd }); j = await r.json().catch(()=>({})); }
   catch(e){ btn.disabled = false; return recStatus("ماكو انترنت. سجّل مرة ثانية بعدين أو اكتب جوابك."); }
   btn.disabled = false;
-  if(r.status === 503 || r.status === 404){ voiceServer = false; $("textWrap").hidden = false; return recStatus("تحويل الصوت لنص مو متوفر هسه. اكتب جوابك."); }
+  if(r.status === 503 || r.status === 404){
+    voiceServer = false;
+    if(btn.dataset.read === "1") return recStatus("تحويل الصوت لنص مو متوفر هسه، فهالجزء ما يشتغل. تگدر تتخطاه.");
+    $("textWrap").hidden = false; return recStatus("تحويل الصوت لنص مو متوفر هسه. اكتب جوابك.");
+  }
   if(!r.ok || !j.text) return recStatus(r.status === 429 ? "هواية تسجيلات. استنى شوية أو اكتب." : r.status === 422 ? "ما سمعنا كلام. قرّب التلفون وجرّب." : "ما گدرنا نحوّله. جرّب مرة ثانية أو اكتب.");
   draft.rawAsr = j.text; draft.durationMs = Math.min(duration, 120000);
   $("textWrap").hidden = false;

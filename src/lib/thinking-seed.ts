@@ -305,11 +305,11 @@ const D_CONTEXTS = [
 
 /** Five registers for a single clarification (D comparison task). Labels are trainer-only. */
 const REGISTERS = [
-  { id: 'R1', label: 'Direct', text: 'دكتور، شنو تقصد تحديداً؟' },
-  { id: 'R2', label: 'Professional', text: 'دكتور، ممكن توضحلي أكثر؟' },
-  { id: 'R3', label: 'Respectful', text: 'دكتور، إذا تسمحلي توضحلي أكثر؟' },
-  { id: 'R4', label: 'Relationship-oriented', text: 'دكتور، حاب أستفاد من خبرتك بهذا الموضوع.' },
-  { id: 'R5', label: 'Highly deferential opening', text: 'دكتورنا المحترم، أنت سيد العارفين وأكيد نتعلم من حضرتك، تكدر توضحلي أكثر بخصوص هذا الموضوع؟' },
+  { id: 'R1', label: 'Direct', text: 'دكتور، شنو تقصد تحديداً؟', text_f: 'دكتورة، شنو تقصدين تحديداً؟' },
+  { id: 'R2', label: 'Professional', text: 'دكتور، ممكن توضحلي أكثر؟', text_f: 'دكتورة، ممكن توضحيلي أكثر؟' },
+  { id: 'R3', label: 'Respectful', text: 'دكتور، إذا تسمحلي توضحلي أكثر؟', text_f: 'دكتورة، إذا تسمحيلي توضحيلي أكثر؟' },
+  { id: 'R4', label: 'Relationship-oriented', text: 'دكتور، حاب أستفاد من خبرتك بهذا الموضوع.', text_f: 'دكتورة، حاب أستفاد من خبرتچ بهذا الموضوع.' },
+  { id: 'R5', label: 'Highly deferential opening', text: 'دكتورنا المحترم، أنت سيد العارفين وأكيد نتعلم من حضرتك، تكدر توضحلي أكثر بخصوص هذا الموضوع؟', text_f: 'دكتورتنا المحترمة، إنتِ سيدة العارفين وأكيد نتعلم من حضرتچ، تكدرين توضحيلي أكثر بخصوص هذا الموضوع؟' },
 ] as const
 
 const FEEDBACK_03 = [
@@ -394,9 +394,9 @@ export function buildSeed(): SeedItem[] {
   for (const r of REGISTERS) {
     items.push({
       id: r.id, skill: 'clarity', code: r.id, kind: 'register', source_group: 'registers', intended_skill: 'clarity',
-      text_ar: r.text,
+      text_ar: r.text, text_ar_f: r.text_f,
       meta: { register: r.label, ...(r.id === 'R4' ? { note: 'An opening: ask the learner to finish the question.' } : {}) },
-      source_note: 'Five registers for a single clarification.',
+      source_note: 'Five registers for a single clarification. Feminine variant drafted for StyleShift.',
     })
   }
   return items

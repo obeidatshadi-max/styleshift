@@ -9,8 +9,9 @@ import {
 
 /**
  * Trainer workspace for the Smart Questions bank (public/thinking-trainer.html), "مراجعة بنك الأسئلة الذكية".
- * Every request needs X-Trainer-Key equal to THINKING_TRAINER_KEY (its own secret, not the
- * Objection Bank's). With no key configured, or the feature off, the route answers 404.
+ * Every request needs X-Trainer-Key equal to THINKING_TRAINER_KEY, or, when that is not set, to the
+ * Objection Bank's OBJECTIONS_TRAINER_KEY (the owner uses one trainer key for both workspaces).
+ * With no key configured, or the feature off, the route answers 404.
  * The participant link never grants this access. Raw records are never overwritten.
  *
  * GET ?view=items | contributions
@@ -31,7 +32,8 @@ const sameSecret = (given: string, expected: string) => {
 
 async function guard(request: Request) {
   if (!thinkingEnabled()) return OFF()
-  const expected = process.env.THINKING_TRAINER_KEY ?? ''
+  // One trainer key for both workspaces unless the owner sets a separate THINKING_TRAINER_KEY.
+  const expected = process.env.THINKING_TRAINER_KEY || process.env.OBJECTIONS_TRAINER_KEY || ''
   if (expected.length < MIN_KEY_LENGTH) return OFF()
   if (!(await checkRateLimit('thinking-trainer', clientIp(request), 300, 600)))
     return json({ error: 'Too many requests. Wait a few minutes.' }, 429)

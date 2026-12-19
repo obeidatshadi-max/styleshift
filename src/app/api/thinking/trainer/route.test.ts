@@ -40,6 +40,7 @@ afterEach(() => vi.unstubAllEnvs())
 describe('/api/thinking/trainer access', () => {
   it('is 404 when the key is not configured or too short, and 401 for a wrong key', async () => {
     vi.stubEnv('THINKING_TRAINER_KEY', '')
+    vi.stubEnv('OBJECTIONS_TRAINER_KEY', '')
     expect((await get('items')).status).toBe(404)
     vi.stubEnv('THINKING_TRAINER_KEY', 'short')
     expect((await get('items', 'short')).status).toBe(404)
@@ -47,7 +48,14 @@ describe('/api/thinking/trainer access', () => {
     expect((await get('items', 'x'.repeat(24))).status).toBe(401)
   })
 
-  it('does not accept the Objection Bank trainer key or a participant board key', async () => {
+  it('uses the Objection Bank trainer key when no separate key is set', async () => {
+    vi.stubEnv('THINKING_TRAINER_KEY', '')
+    vi.stubEnv('OBJECTIONS_TRAINER_KEY', 'o'.repeat(24))
+    expect((await get('items', 'o'.repeat(24))).status).toBe(200)
+    expect((await get('items', 'x'.repeat(24))).status).toBe(401)
+  })
+
+  it('a separate THINKING_TRAINER_KEY replaces the Objection Bank key; a participant board key never works', async () => {
     vi.stubEnv('OBJECTIONS_TRAINER_KEY', 'o'.repeat(24))
     expect((await get('items', 'o'.repeat(24))).status).toBe(401)
     const res = await GET(new Request('http://x/api/thinking/trainer?view=items', { headers: { 'x-board-key': 'k'.repeat(40) } }))

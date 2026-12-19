@@ -102,7 +102,7 @@ export const config = {
   // account. /api/objections lets anyone read, add and rate (rate limited per connection).
   // objections-trainer.html is its review page; /api/objections/trainer checks the trainer key itself.
   // thinking.html (Smart Questions bank) and thinking-trainer.html work the same way: /api/thinking checks
-  // the browser key, /api/thinking/trainer the THINKING_TRAINER_KEY.
+  // the browser key, /api/thinking/trainer THINKING_TRAINER_KEY, or OBJECTIONS_TRAINER_KEY when that is unset.
   // The same addresses without .html are redirects (next.config.ts): on Netlify this login
   // check runs before them, so they are left out too.
   matcher: ['/((?!_next/static|_next/image|fonts/|favicon.ico|opengraph-image|twitter-image|icon|apple-icon|robots.txt|sitemap.xml|manifest.webmanifest|sw.js|offline|arena.html|api/arena|objections.html|objections-trainer.html|objections$|objections-trainer$|api/objections|thinking.html|thinking-trainer.html|thinking$|thinking-trainer$|api/thinking).*)'],

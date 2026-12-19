@@ -295,8 +295,8 @@
       "note": "applied by the owner in the SQL editor on 2026-12-05; key_message_attempts.spoken confirmed by a REST select (200, while an unknown column gives 400). Snapshot not re-captured yet, so the table still shows as drift."
     },
     "20261219120000_thinking_bank.sql": {
-      "status": "not-applied",
-      "note": "creates thinking_items, thinking_participants, thinking_contributions and the private thinking-audio bucket for the Smart Questions bank (/thinking). Waiting for the owner to run it in the SQL editor; the /api/thinking routes stay off (THINKING_BANK_ENABLED) until then."
+      "status": "unrecorded",
+      "note": "applied by the owner in the SQL editor on 2026-12-19; thinking_items, thinking_participants and thinking_contributions confirmed by REST selects (200, while an unknown table gives 404). Snapshot not re-captured yet, so the tables still show as drift."
     }
   },
   "prodOnly": {

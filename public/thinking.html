@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="StyleShift: شلون تفكّر؟ بنك الأسئلة الذكية">
+<meta name="robots" content="noindex">
+<title>شلون تفكّر؟ · StyleShift</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@600;700&family=Libre+Franklin:wght@400;600&family=Tajawal:wght@400;500;700&display=swap">
+<style>
+:root{
+  --paper:#f6f1e9; --ink:#241c14; --ink-soft:#5c5347; --line:#ded2bd; --card:#fffdf8;
+  --accent:#33628f; --accent-soft:#dbe6f0; --warn:#b5402a; --ok:#3f7d5c; --ok-soft:#dcece2;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#1c1712; --ink:#f2ece0; --ink-soft:#b7ab98; --line:#3c3327; --card:#26201a;
+    --accent:#7aa8d4; --accent-soft:#1e2c3a; --warn:#e0705a; --ok:#6fbb92; --ok-soft:#1f3327;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:'Tajawal','Libre Franklin',system-ui,sans-serif; font-size:17px; line-height:1.6;
+  padding-inline:16px; padding-block:20px 60px;
+  padding-top:max(20px,env(safe-area-inset-top,0px));
+}
+.wrap{max-width:560px;margin:0 auto}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
+.brand{font-family:'Libre Franklin',sans-serif;font-size:.78rem;color:var(--ink-soft);font-weight:600;letter-spacing:.02em}
+.linkbtn{background:none;border:none;color:var(--accent);font:inherit;font-size:.9rem;cursor:pointer;padding:8px 4px;min-height:44px}
+h1{font-family:'Tajawal',sans-serif;font-size:1.7rem;font-weight:700;margin:4px 0 12px;line-height:1.3}
+h2{font-size:1.2rem;font-weight:700;margin:0 0 10px}
+p{margin:0 0 12px}
+.soft{color:var(--ink-soft);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+.situation{font-size:1.15rem;font-weight:500;border-inline-start:4px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:14px;margin:0 0 14px}
+.situation small{display:block;font-size:.8rem;color:var(--ink-soft);font-weight:500;margin-bottom:4px}
+.guide{border-inline-start:4px solid var(--ok);background:var(--ok-soft);border-radius:10px;padding:12px;margin:0 0 14px;font-size:1rem}
+.prompt{font-weight:700;font-size:1.05rem;margin-bottom:10px}
+.progress{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:6px}
+.progress > i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+.progress-label{font-size:.82rem;color:var(--ink-soft);margin-bottom:14px}
+textarea,input[type=text],select{
+  width:100%; font-family:'Tajawal',sans-serif; font-size:1.05rem; color:var(--ink); background:var(--paper);
+  border:1px solid var(--line); border-radius:10px; padding:11px 12px; unicode-bidi:plaintext;
+}
+textarea{min-height:96px;resize:vertical}
+h1:focus,h2:focus{outline:none}
+textarea:focus,input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+label.field{display:flex;flex-direction:column;gap:6px;font-size:.9rem;color:var(--ink-soft);font-weight:500;margin-bottom:12px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:10px 18px;border-radius:12px;
+  font:inherit;font-weight:700;font-size:1rem;cursor:pointer;border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+}
+.btn.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn.rec{background:var(--warn);border-color:var(--warn);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row.stretch > .btn{flex:1 1 0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.actions .btn.primary{flex:1 1 100%}
+.check{display:flex;gap:10px;align-items:flex-start;padding:10px 0;font-size:.98rem;cursor:pointer}
+.check input{width:22px;height:22px;flex:none;margin-top:3px}
+.msg{min-height:1.4em;font-size:.92rem;margin-top:8px}
+.msg.err{color:var(--warn)} .msg.ok{color:var(--ok)}
+.recbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.rec-dot{width:10px;height:10px;border-radius:50%;background:#fff;display:inline-block;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+audio{width:100%;margin-bottom:10px}
+.options{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.option{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;background:var(--paper)}
+.option input{width:20px;height:20px;margin-top:4px;flex:none}
+.option:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.mine-item{border-top:1px solid var(--line);padding:12px 0}
+.mine-item:first-child{border-top:none}
+.mine-text{white-space:pre-wrap;unicode-bidi:plaintext}
+.code{font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:isolate;background:var(--paper);border:1px dashed var(--line);border-radius:8px;padding:10px;word-break:break-all;font-size:.85rem}
+.credit{font-size:.78rem;color:var(--ink-soft);margin-top:24px;line-height:1.5}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:none;background:transparent;font:inherit;padding:8px 14px;min-height:40px;cursor:pointer;color:var(--ink-soft)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+@media (prefers-reduced-motion: reduce){.progress > i{transition:none}.rec-dot{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <span class="brand">StyleShift</span>
+    <button class="linkbtn" id="mineBtn" type="button" hidden>إجاباتي وخصوصيتي</button>
+  </header>
+  <main id="app" aria-live="polite"><p class="soft">لحظة...</p></main>
+  <p class="credit">المهارات التسع مأخوذة من المعايير الفكرية عند <bdi>Richard Paul</bdi> و<bdi>Linda Elder</bdi>، كتاب <bdi>The Miniature Guide to Critical Thinking Concepts and Tools</bdi>. الأمثلة العراقية مكتوبة للتدريب، ومو تسجيلات أو اقتباسات حقيقية.</p>
+</div>
+<script>
+"use strict";
+const API = "/api/thinking", VOICE_API = "/api/thinking/transcribe", AUDIO_API = "/api/thinking/audio";
+const S = { key: "thinking.key", session: "thinking.session", exposure: "thinking.exposure", form: "thinking.form", draft: "thinking.draft." };
+const MAX_REC_MS = 60000;
+const $ = id => document.getElementById(id);
+const app = $("app");
+
+/* Storage may be blocked (private mode): the page still works, it only forgets. */
+let storageOk = true;
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ storageOk = false; return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){ storageOk = false; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} },
+  json(k, d){ try{ const v = JSON.parse(this.get(k)); return v ?? d; }catch(e){ return d; } },
+  put(k, v){ this.set(k, JSON.stringify(v)); }
+};
+function uuid(){
+  if(crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6]&15)|64; b[8] = (b[8]&63)|128;
+  const h = Array.from(b, x=>x.toString(16).padStart(2,"0")).join("");
+  return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
+}
+// No accounts: this browser keeps a random secret key. It is also the recovery code.
+let KEY = store.get(S.key);
+if(!KEY || !/^[A-Za-z0-9-]{32,64}$/.test(KEY)){ KEY = uuid() + uuid().slice(0,8); store.set(S.key, KEY); }
+
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+/** Arabic text with English terms isolated, so "الـStudy" and "Feedback" display in the right order. */
+const LATIN = /[A-Za-z][A-Za-z0-9]*(?:[ \-][A-Za-z][A-Za-z0-9]*)*/g;
+function mixed(s){
+  const str = String(s ?? ""); let out = "", last = 0;
+  for(const m of str.matchAll(LATIN)){ out += esc(str.slice(last, m.index)) + `<bdi dir="ltr">${esc(m[0])}</bdi>`; last = m.index + m[0].length; }
+  return (out + esc(str.slice(last))).replace(/\n/g, "<br>");
+}
+function hash(s){ let h = 2166136261; for(const c of s){ h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function shuffled(list, seed){
+  const a = list.slice(); let x = hash(seed) || 1;
+  for(let i = a.length - 1; i > 0; i--){ x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0; const j = x % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+async function call(method, body, stage){
+  const url = method === "GET" ? `${API}?stage=${stage}` : API;
+  const r = await fetch(url, { method, headers: { "X-Board-Key": KEY, ...(body ? {"Content-Type":"application/json"} : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(()=>({}));
+  return { ok: r.ok, status: r.status, j };
+}
+const ERRORS = {
+  net: "ماكو انترنت هسه. جوابك محفوظ بهالجهاز، جرّب ترسله بعد شوية.",
+  429: "هواية طلبات. استنى كم دقيقة وجرّب.",
+  500: "صارت مشكلة بالحفظ. جرّب مرة ثانية.",
+  gen: "ما گدرنا نكمل. جرّب مرة ثانية."
+};
+const errText = res => res ? (ERRORS[res.status] || ERRORS.gen) : ERRORS.net;
+
+/* ---------- exposure: what this browser has already been shown, before each answer ---------- */
+function exposure(){ return store.json(S.exposure, null) || { items:{}, skills:{}, unknown: !storageOk }; }
+function seen(ids, groups){
+  const e = exposure();
+  (ids || []).forEach(i => e.items[i] = 1); (groups || []).forEach(g => { if(g) e.skills[g] = 1; });
+  store.put(S.exposure, e);
+}
+function priorExposure(itemId, g){
+  const e = exposure();
+  if(e.unknown || !storageOk) return { item: "unknown", skill: "unknown" };
+  return { item: e.items[itemId] ? "seen" : "none", skill: g ? (e.skills[g] ? "seen" : "none") : "none" };
+}
+
+/* ---------- state ---------- */
+let me = null;            // participant row (consent, c_block_done_at)
+let cItems = [], pItems = [], mine = [];
+const loaded = {};
+let session = store.json(S.session, null);
+let form = store.json(S.form, "m");
+let voiceOn = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+let voiceServer = true;   // the speech-to-text service answered; false after a 503
+const BLOCKS = ["C", "D", "B", "A"];
+const BLOCK_TITLE = { C: "شراح تسوي بهالموقف؟", D: "غيّر أسلوبك حسب الدكتور", B: "احچيها بطريقتك", A: "اقراها بصوتك" };
+const BLOCK_PART = { C: "الجزء الأول", D: "الجزء الثاني", B: "الجزء الثالث", A: "الجزء الرابع" };
+
+function saveSession(){ store.put(S.session, session); }
+const textOf = it => form === "f" ? (it.tf || it.t) : it.t;
+
+/* ---------- loading ---------- */
+async function boot(){
+  let res;
+  try{ res = await call("GET", null, "c"); }catch(e){ return screen(`<div class="card"><p>${ERRORS.net}</p><button class="btn" onclick="boot()">جرّب مرة ثانية</button></div>`); }
+  if(res.status === 404) return screen(`<div class="card"><h2>الصفحة مو مفتوحة هسه</h2><p class="soft">ارجع للرابط بعدين.</p></div>`);
+  if(!res.ok) return screen(`<div class="card"><p>${errText(res)}</p><button class="btn" onclick="boot()">جرّب مرة ثانية</button></div>`);
+  me = res.j.participant; cItems = res.j.items || []; mine = res.j.mine || [];
+  window.CONSENT_VERSION = res.j.consentVersion;
+  $("mineBtn").hidden = !me;
+  if(me && me.c_block_done_at) await loadPractice();
+  route();
+}
+/** D items after the C block; the B/A reference sentences only once the page reaches B. */
+async function loadPractice(){
+  const stages = ["d"];
+  if(session && ["B","A"].includes(session.block)) stages.push("ba");
+  for(const st of stages){
+    if(loaded[st]) continue;
+    const res = await call("GET", null, st).catch(()=>null);
+    if(res && res.ok){ pItems = pItems.concat(res.j.items || []); mine = res.j.mine || mine; loaded[st] = true; }
+  }
+}
+function route(){
+  if(!me || !me.consent_text_at || me.consent_version !== window.CONSENT_VERSION) return session ? consentScreen() : introScreen();
+  if(!session) return profileScreen();
+  showTask();
+}
+
+function screen(html){ releaseMic(); app.innerHTML = html; window.scrollTo(0, 0); const h = app.querySelector("h1,h2"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } }
+
+/* ---------- intro, consent, profile ---------- */
+function introScreen(){
+  screen(`
+    <h1>شلون تفكّر؟ <span class="soft" style="font-size:1rem;font-weight:500">بنك الأسئلة الذكية</span></h1>
+    <div class="card">
+      <p>مرات الفرق بين مندوب ومندوب مو بالمعلومة اللي عنده، وإنما بالسؤال اللي يعرف يسأله بالوقت المناسب.</p>
+      <p>نريد نسمع منك شلون تسأل، شلون تناقش، وشلون تفكّر بالمواقف اللي تواجهك بشغلك اليومي. احچي بطريقتك وبلهجتك الطبيعية، مثل ما تحچي بالزيارة. ماكو جواب نموذجي، وماكو صح وغلط.</p>
+      <p class="soft">تگدر تجاوب على سؤال واحد بس وتطلع، أو تكمّل قد ما تحب.</p>
+      <div class="actions"><button class="btn primary" id="go">يلا نبلّش</button></div>
+    </div>
+    <button class="linkbtn" id="restore">عندي رمز استرجاع من جهاز ثاني</button>`);
+  $("go").onclick = ()=>{ if(!session) newSession(); consentScreen(); };
+  $("restore").onclick = restoreScreen;
+}
+
+function consentScreen(){
+  const c = me || {};
+  screen(`
+    <h2>قبل لا تبدي</h2>
+    <div class="card">
+      <p><strong>سجّل صوتك إنت بس، ولا تسجّل زيارة حقيقية. لا تذكر أسماء مرضى أو أطباء أو أي معلومات شخصية. تگدر تكتب جوابك أو تستخدم صوتك حتى نحوّله لنص. راجع النص قبل لا ترسله.</strong></p>
+      <p class="soft">إذا استخدمت صوتك: التسجيل يروح لشركة <bdi>OpenAI</bdi> (خدمة <bdi>Whisper</bdi>) حتى يتحول لنص، وترجعلك الكتابة تراجعها وتصححها. إذا ما وافقت على حفظ التسجيل، صوتك ما ينحفظ عدنا ولا بسجلات الموقع، بس <bdi>OpenAI</bdi> تتعامل ويا الصوت حسب سياستها لخدمة الـ<bdi>API</bdi>. إذا وافقت، ينحفظ بمكان خاص ما يسمعه غير المدرب، ويتمسح إذا سحبت موافقتك أو مسحت الجواب.</p>
+      <p class="soft">تگدر تسحب موافقتك أو تمسح إجاباتك بأي وقت من "إجاباتي وخصوصيتي"، من هالجهاز أو من جهاز ثاني برمز الاسترجاع. اللي ينمسح ما يدخل بأي ملف جديد، بس الملفات اللي المدرب طلّعها قبل ما تمسح ما نگدر نرجعها.</p>
+      <label class="check"><input type="checkbox" id="cText" ${c.consent_text_at ? "checked" : ""}> <span>أوافق ينحفظ نص جوابي حتى يطوّرون تمارين <bdi>StyleShift</bdi>.</span></label>
+      <label class="check"><input type="checkbox" id="cAudio" ${c.consent_audio ? "checked" : ""}> <span>أوافق يحتفظون بتسجيلي الصوتي حتى يدرسون اللهجة وطريقة الحچي.</span></label>
+      <label class="check"><input type="checkbox" id="cTrain" ${c.consent_training ? "checked" : ""}> <span>أوافق يستخدمون مساهمتي بتدريب نماذج الذكاء الاصطناعي ضمن الخيارات اللي وافقت عليها.</span></label>
+      <p class="soft">الموافقة الأولى لازمة حتى ترسل. الثانية والثالثة اختيارية.</p>
+      <div class="actions"><button class="btn primary" id="agree">كمّل</button></div>
+      <p class="msg err" id="msg" role="alert"></p>
+    </div>`);
+  $("agree").onclick = async ()=>{
+    if(!$("cText").checked) return $("msg").textContent = "حتى نحفظ جوابك نحتاج موافقتك على حفظ النص.";
+    $("agree").disabled = true;
+    const res = await call("POST", { action:"consent", text:true, audio:$("cAudio").checked, training:$("cTrain").checked, version: window.CONSENT_VERSION }).catch(()=>null);
+    $("agree").disabled = false;
+    if(!res || !res.ok) return $("msg").textContent = res && res.status === 409 ? "الصفحة قديمة، حدّثها." : errText(res);
+    me = res.j.participant; $("mineBtn").hidden = false;
+    if(!session){ newSession(); }
+    if(session.profileDone) showTask(); else profileScreen();
+  };
+}
+
+function options(list, value){ return list.map(([v,l])=>`<option value="${v}" ${v===value?"selected":""}>${l}</option>`).join(""); }
+function profileScreen(){
+  if(!session) newSession();
+  const c = me || {};
+  screen(`
+    <h2>شوية عنك (اختياري)</h2>
+    <div class="card">
+      <p class="soft">حتى نفهم اللهجات والخبرات. لا تكتب اسمك الحقيقي.</p>
+      <label class="field">اسم مستعار<input type="text" id="pPseudo" maxlength="40" value="${esc(c.pseudonym)}"></label>
+      <label class="field">المنطقة<select id="pRegion">${options([["","—"],["baghdad","بغداد"],["north","الشمال (نينوى، صلاح الدين، كركوك)"],["kurdistan","إقليم كردستان"],["west","الغربية"],["middle_euphrates","الفرات الأوسط"],["south","الجنوب"],["outside_iraq","خارج العراق"]], c.region)}</select></label>
+      <label class="field">شغلك<select id="pRole">${options([["","—"],["medical_rep","مندوب"],["senior_rep","مندوب أقدم"],["supervisor","مشرف"],["manager","مدير"],["trainer","مدرب"],["other","غير شي"]], c.role)}</select></label>
+      <label class="field">سنين الخبرة<select id="pExp">${options([["","—"],["lt1","أقل من سنة"],["1to3","١ إلى ٣"],["3to5","٣ إلى ٥"],["5to10","٥ إلى ١٠"],["gt10","أكثر من ١٠"]], c.experience_band)}</select></label>
+      <label class="field">المجال العلاجي<input type="text" id="pArea" maxlength="60" value="${esc(c.therapy_area)}"></label>
+      <label class="field">شلون تحچي ويا الدكتور؟<select id="pMix">${options([["","—"],["mostly_arabic","عربي بالأغلب"],["arabic_some_english","عربي ويا شوية إنگليزي"],["mixed","نص بنص"],["mostly_english","إنگليزي بالأغلب"]], c.language_mix)}</select></label>
+      <div class="actions"><button class="btn primary" id="save">كمّل</button><button class="btn" id="skip">تخطّي</button></div>
+      <p class="msg err" id="msg" role="alert"></p>
+    </div>`);
+  const done = ()=>{ session.profileDone = true; saveSession(); showTask(); };
+  $("skip").onclick = done;
+  $("save").onclick = async ()=>{
+    $("save").disabled = true;
+    const res = await call("POST", { action:"profile", pseudonym:$("pPseudo").value, region:$("pRegion").value, role:$("pRole").value,
+      experience_band:$("pExp").value, therapy_area:$("pArea").value, language_mix:$("pMix").value }).catch(()=>null);
+    $("save").disabled = false;
+    if(!res || !res.ok) return $("msg").textContent = errText(res);
+    done();
+  };
+}
+
+/* ---------- session and task plan ---------- */
+function newSession(){
+  const id = uuid();
+  session = { id, block: "C", idx: 0, round: 0, order: shuffled(cItems.map(i=>i.id), id), plans: {}, profileDone: false };
+  saveSession();
+}
+const groups = () => [...new Set(pItems.filter(i=>i.g).map(i=>i.g))].sort();
+/** Practice tasks for a block: one per skill by default, rotating approved variants across people. */
+function planFor(block, round){
+  const tasks = [];
+  if(block === "D"){
+    const contexts = pItems.filter(i=>i.kind === "context");
+    if(!contexts.length) return tasks;
+    for(const g of groups()){
+      const item = g === "01" ? pItems.find(i=>i.kind === "base_situation") : pItems.find(i=>i.kind === "situation" && i.g === g);
+      if(!item) continue;
+      const ctx = contexts[hash(`${KEY}|D|${g}|${round}`) % contexts.length];
+      const guide = g === "01" ? null : pItems.find(i=>i.kind === "guided" && i.g === g);
+      tasks.push({ mode:"D", itemId:item.id, contextId:ctx.id, guideId: guide ? guide.id : null, g });
+    }
+    const base = pItems.find(i=>i.kind === "base_situation");
+    const regs = pItems.filter(i=>i.kind === "register");
+    if(base && regs.length >= 2) tasks.push({ mode:"D", itemId:base.id, contextId: contexts[hash(`${KEY}|R|${round}`) % contexts.length].id, registers:true, g:"01" });
+  } else {
+    for(const g of groups()){
+      const variants = pItems.filter(i=>["worksheet","practice","alternate"].includes(i.kind) && i.g === g).sort((a,b)=>a.id < b.id ? -1 : 1);
+      if(!variants.length) continue;
+      const v = variants[hash(`${KEY}|${block}|${g}|${round}`) % variants.length];
+      tasks.push({ mode:block, itemId:v.id, g });
+    }
+  }
+  return tasks;
+}
+function tasksOf(block){
+  if(block === "C"){
+    // Situations approved after this session started join it, in an order seeded by the session.
+    const missing = cItems.map(i=>i.id).filter(id=>!session.order.includes(id));
+    if(missing.length){ session.order = session.order.concat(shuffled(missing, session.id + missing.join())); saveSession(); }
+    return session.order.filter(id=>cItems.some(i=>i.id===id)).map(id=>({ mode:"C", itemId:id, g:(cItems.find(i=>i.id===id)||{}).g }));
+  }
+  const k = `${block}${session.round}`;
+  if(!session.plans[k]){ session.plans[k] = planFor(block, session.round); saveSession(); }
+  return session.plans[k];
+}
+const itemById = id => pItems.find(i=>i.id===id) || cItems.find(i=>i.id===id);
+const taskKey = t => `${session.id}|${t.mode}|${t.itemId}|${t.contextId||""}|${t.registers?"R":""}|${session.round}${t.retry?"|h":""}`;
+
+/* ---------- one task per screen ---------- */
+function showTask(){
+  if(!session){ newSession(); }
+  if(!cItems.length && !pItems.length) return screen(`<div class="card"><h2>الأسئلة بعدها تحت المراجعة</h2><p class="soft">المدرب يراجعها هسه. ارجع للرابط بعدين.</p></div>`);
+  const list = tasksOf(session.block);
+  if(session.idx >= list.length) return blockEnd();
+  const task = session.hint || list[session.idx];
+  renderTask(task, session.idx, list.length);
+}
+
+function renderTask(task, idx, total){
+  const item = itemById(task.itemId);
+  if(!item){ session.idx++; saveSession(); return showTask(); }
+  voice.blob = null;
+  const key = taskKey(task);
+  const draft = store.json(S.draft + key, null) || {};
+  if(!draft.clientId){
+    // Prior exposure is measured once, when the task is first shown; a resumed task keeps it.
+    const prior = priorExposure(item.id, task.g);
+    Object.assign(draft, { clientId: uuid(), exposure: prior });
+    store.put(S.draft + key, draft);
+  } else if(!draft.exposure){ draft.exposure = { item:"unknown", skill:"unknown" }; }
+  const ctx = task.contextId ? itemById(task.contextId) : null;
+  const guide = task.guideId ? itemById(task.guideId) : null;
+  const pct = Math.round(100 * idx / Math.max(total, 1));
+  let body = "";
+  if(task.mode === "C"){
+    body = `<div class="situation"><small>${item.kind === "extra_scenario" ? "الدكتور گالك" : "الموقف"}</small>${mixed(textOf(item))}</div>
+      ${task.retry && session.hintText ? `<div class="guide">${mixed(session.hintText)}</div>` : ""}
+      <p class="prompt">تخيّل نفسك هسه بالزيارة والدكتور گالك هالكلام. شنو راح ترد عليه؟</p>`;
+  } else if(task.mode === "D" && task.registers){
+    const regs = pItems.filter(i=>i.kind === "register").sort((a,b)=>a.code < b.code ? -1 : 1);
+    body = `<div class="situation"><small>الموقف</small>${mixed(textOf(ctx))}<br>${mixed(textOf(item))}</div>
+      <p class="prompt">أي صيغة تستخدم بهالموقف؟ وليش؟</p>
+      <div class="options" role="radiogroup">${regs.map(r=>`<label class="option"><input type="radio" name="reg" value="${r.code}" ${draft.register===r.code?"checked":""}><span>${mixed(textOf(r))}</span></label>`).join("")}</div>
+      <div id="finishWrap" ${draft.register==="R4"?"":"hidden"}><p class="guide">هاي بداية بس. كمّل السؤال بطريقتك بالمربع اللي جوّه.</p></div>`;
+  } else if(task.mode === "D"){
+    body = `<div class="situation"><small>الدكتور قدامك</small>${mixed(textOf(ctx))}</div>
+      <div class="card" style="padding:12px"><p style="margin:0">${mixed(textOf(item))}</p></div>
+      ${guide ? `<div class="guide">${mixed(textOf(guide))}</div>` : ""}
+      <p class="prompt">إنت شلون تكولها؟</p>`;
+  } else if(task.mode === "B"){
+    body = `<div class="situation"><small>الجملة</small>${mixed(textOf(item))}</div>
+      <p class="prompt">هسه عبّر عن نفس الفكرة بكلامك إنت، مثل ما متعود تحچي بزياراتك.</p>
+      <p class="soft">إذا إنت مكان المندوب، شلون تكولها للدكتور بطريقتك الطبيعية؟</p>`;
+  } else {
+    body = `<div class="situation"><small>الجملة</small>${mixed(textOf(item))}</div>
+      <p class="prompt">اقرا الجملة بصوتك الطبيعي، مثل ما تحچي ويا الدكتور.</p>`;
+  }
+  const isA = task.mode === "A";
+  const showText = !isA || draft.rawAsr;
+  const needsRationale = task.mode === "D";
+  screen(`
+    <div class="progress" aria-hidden="true"><i style="width:${pct}%"></i></div>
+    <p class="progress-label">${BLOCK_PART[task.mode]}: ${BLOCK_TITLE[task.mode]} · ${idx + 1} من ${total}</p>
+    ${task.mode === "D" ? `<div class="row" style="margin-bottom:12px"><span class="soft">الطبيب:</span><span class="seg"><button type="button" id="fm" aria-pressed="${form==="m"}">دكتور</button><button type="button" id="ff" aria-pressed="${form==="f"}">دكتورة</button></span></div>` : ""}
+    <div class="card">
+      ${body}
+      <div id="voiceWrap" ${voiceOn && voiceServer ? "" : "hidden"}>
+        <div class="recbar">
+          <button class="btn rec" id="recBtn" type="button" data-read="${isA ? 1 : 0}">${isA ? "🎙️ سجّل وانت تقرا" : "🎙️ سجّل صوتك"}</button>
+          <span class="soft" id="recStatus" role="status"></span>
+        </div>
+        <audio id="player" controls hidden></audio>
+      </div>
+      ${isA && !(voiceOn && voiceServer) ? `<p class="msg err">هالتمرين يحتاج مايك وتحويل الصوت لنص، وهذا مو متوفر هسه. تگدر تتخطاه.</p>` : ""}
+      <label class="field" id="textWrap" ${showText || task.registers ? "" : "hidden"}>${isA ? "اللي سمعناه (صحّحه إذا بيه غلط)" : task.registers ? "إذا تحب، شلون إنت تكولها؟ (اختياري)" : "جوابك (اكتب أو سجّل)"}
+        <textarea id="answer" maxlength="1000" ${isA ? "" : ""}>${esc(draft.text || "")}</textarea></label>
+      ${needsRationale ? `<label class="field">${task.registers ? "ليش اخترتها؟ (اختياري)" : "ليش اخترت تسأل الدكتور بهالطريقة؟ (اختياري)"}<textarea id="why" maxlength="600" style="min-height:70px">${esc(draft.rationale || "")}</textarea></label>` : ""}
+      <div class="actions">
+        <button class="btn primary" id="send" type="button">إرسال</button>
+        <button class="btn" id="skip" type="button">تخطّي</button>
+        <button class="btn" id="stop" type="button">كفاية، خلّصت</button>
+      </div>
+      <p class="msg" id="msg" role="alert"></p>
+    </div>
+    ${task.mode === "C" && !task.retry ? `<button class="linkbtn" id="skipBlock">تخطّي هالجزء كله</button>` : ""}`);
+
+  // Mark what is now on screen, after the prior exposure was taken.
+  seen([item.id, ctx && ctx.id, guide && guide.id, ...(task.registers ? pItems.filter(i=>i.kind==="register").map(r=>r.id) : [])].filter(Boolean),
+       task.mode === "C" ? [] : [task.g]);
+
+  const save = ()=>{
+    draft.text = $("answer").value; if($("why")) draft.rationale = $("why").value;
+    const r = app.querySelector('input[name="reg"]:checked'); if(r) draft.register = r.value;
+    store.put(S.draft + key, draft);
+  };
+  $("answer").addEventListener("input", save);
+  if($("why")) $("why").addEventListener("input", save);
+  app.querySelectorAll('input[name="reg"]').forEach(r=>r.addEventListener("change", ()=>{ save(); $("finishWrap").hidden = r.value !== "R4" || !r.checked; }));
+  if($("fm")){ $("fm").onclick = ()=>{ form = "m"; store.put(S.form, form); save(); showTask(); }; $("ff").onclick = ()=>{ form = "f"; store.put(S.form, form); save(); showTask(); }; }
+  $("recBtn") && ($("recBtn").onclick = ()=> voice.rec ? stopRecording() : startRecording(draft, save));
+  $("skip").onclick = ()=> submit(task, draft, key, true);
+  $("send").onclick = ()=> { save(); submit(task, draft, key, false); };
+  $("stop").onclick = finishAll;
+  if($("skipBlock")) $("skipBlock").onclick = skipCBlock;
+}
+
+async function submit(task, draft, key, skipped){
+  const msg = $("msg");
+  msg.className = "msg err"; msg.textContent = "";
+  const text = (draft.text || "").trim();
+  if(!skipped){
+    if(task.registers){
+      if(!draft.register) return msg.textContent = "اختار صيغة وحدة.";
+      if(draft.register === "R4" && !text) return msg.textContent = "كمّل السؤال بطريقتك.";
+    } else if(!text) return msg.textContent = task.mode === "A" ? "سجّل وانت تقرا الجملة، أو تخطّاها." : "اكتب أو سجّل جوابك، أو اضغط تخطّي.";
+    if(task.mode === "A" && !draft.rawAsr) return msg.textContent = "هالتمرين يحتاج تسجيل صوتي.";
+  }
+  const method = skipped ? "none" : draft.rawAsr ? (text === draft.rawAsr.trim() ? "voice" : "voice_edited") : "typed";
+  $("send").disabled = $("skip").disabled = true;
+  msg.className = "msg"; msg.textContent = "دا نرسل...";
+  const res = await call("POST", {
+    action:"submit", clientId:draft.clientId, sessionId:session.id, mode:task.mode, itemId:task.itemId, contextId:task.contextId,
+    registerChoice: task.registers && !skipped ? draft.register : undefined, skipped, guided: !!task.retry,
+    exposureItem:draft.exposure.item, exposureSkill:draft.exposure.skill, inputMethod:method,
+    rawAsr: draft.rawAsr || "", text, rationale: draft.rationale || "", durationMs: draft.durationMs, addressForm: task.mode === "D" ? form : "m",
+  }).catch(()=>null);
+  $("send").disabled = $("skip").disabled = false;
+  if(!res || !res.ok){ msg.className = "msg err"; msg.textContent = errText(res); return; }
+  const saved = res.j.contribution;
+  // The clip is kept only under the current audio consent; the server checks it again.
+  if(!skipped && voice.blob && me && me.consent_audio && saved && saved.id){
+    const fd = new FormData(); fd.append("id", saved.id); fd.append("audio", voice.blob);
+    await fetch(AUDIO_API, { method:"POST", headers:{"X-Board-Key":KEY}, body: fd }).catch(()=>null);
+  }
+  voice.blob = null;
+  store.del(S.draft + key);
+  if(saved && !mine.some(m=>m.id === saved.id)) mine.unshift(saved);
+  // C: after a first attempt or a skip, offer the guided question and another try.
+  if(task.mode === "C" && !task.retry && cItems.find(i=>i.id===task.itemId)?.kind === "situation") return offerHint(task, skipped);
+  next();
+}
+
+function offerHint(task, skipped){
+  session.hint = null; saveSession();
+  screen(`<div class="card">
+    <p class="msg ok">${skipped ? "تمام، تخطّيناه." : "وصل جوابك. شكراً!"}</p>
+    <p>تريد تشوف سؤال يساعدك وتجرب مرة ثانية؟ (اختياري)</p>
+    <div class="actions"><button class="btn primary" id="nextBtn">السؤال الجاي</button><button class="btn" id="hintBtn">وريني السؤال المساعد</button></div>
+    <p class="msg err" id="msg" role="alert"></p></div>`);
+  $("nextBtn").onclick = next;
+  $("hintBtn").onclick = async ()=>{
+    const res = await call("POST", { action:"hint", itemId: task.itemId }).catch(()=>null);
+    if(!res || !res.ok) return $("msg").textContent = res && res.status === 404 ? "ماكو سؤال مساعد لهذا." : errText(res);
+    session.hint = { ...task, retry: true }; session.hintText = form === "f" ? (res.j.hint.tf || res.j.hint.t) : res.j.hint.t; saveSession();
+    seen([res.j.hint.id], [task.g]);
+    showTask();
+  };
+}
+
+function next(){
+  session.hint = null; session.hintText = null;
+  session.idx++; saveSession();
+  showTask();
+}
+
+async function skipCBlock(){ session.idx = tasksOf("C").length; saveSession(); showTask(); }
+
+async function blockEnd(){
+  const b = session.block;
+  if(b === "C"){
+    // Nothing approved yet: do not mark the spontaneous part as done, or it would be skipped for good.
+    if(!cItems.length) return screen(`<div class="card"><h2>الأسئلة بعدها تحت المراجعة</h2><p class="soft">المدرب يراجعها هسه. ارجع للرابط بعدين.</p></div>`);
+    const res = await call("POST", { action:"c_done" }).catch(()=>null);
+    if(!res || !res.ok) return screen(`<div class="card"><p>${errText(res)}</p><button class="btn" onclick="blockEnd()">جرّب مرة ثانية</button></div>`);
+    me.c_block_done_at = me.c_block_done_at || new Date().toISOString();
+    await loadPractice();
+  }
+  const nextBlock = BLOCKS[BLOCKS.indexOf(b) + 1];
+  screen(`<div class="card">
+    <h2>خلّصت ${BLOCK_PART[b]}</h2>
+    <p>شكراً، كل جواب يفيدنا.</p>
+    ${nextBlock ? `<p class="soft">الجاي: ${BLOCK_TITLE[nextBlock]}</p>` : `<p class="soft">تريد تمارين زيادة؟</p>`}
+    <div class="actions">
+      ${nextBlock ? `<button class="btn primary" id="cont">كمّل</button>` : `<button class="btn primary" id="more">زيد تمارين</button>`}
+      <button class="btn" id="stop">كفاية، خلّصت</button>
+    </div></div>`);
+  if($("cont")) $("cont").onclick = async ()=>{ session.block = nextBlock; session.idx = 0; saveSession(); await loadPractice(); showTask(); };
+  if($("more")) $("more").onclick = ()=>{ session.round++; session.block = "D"; session.idx = 0; saveSession(); showTask(); };
+  $("stop").onclick = finishAll;
+}
+
+function finishAll(){
+  screen(`<div class="card"><h2>شكراً على وقتك</h2>
+    <p>إجاباتك وصلت. تگدر ترجع لنفس الرابط تكمّل بأي وقت.</p>
+    <div class="actions"><button class="btn primary" id="resume">رجّعني للأسئلة</button><button class="btn" id="mineGo">إجاباتي وخصوصيتي</button></div></div>`);
+  $("resume").onclick = showTask;
+  $("mineGo").onclick = mineScreen;
+}
+
+/* ---------- my answers, withdrawal, recovery ---------- */
+const MODE_NAME = { A:"قراءة", B:"بكلامك", C:"موقف", D:"حسب الدكتور" };
+function mineScreen(){
+  const answers = mine.filter(m=>!m.skipped);
+  screen(`
+    <h2>إجاباتي وخصوصيتي</h2>
+    <div class="card">
+      ${answers.length ? answers.map(m=>`<div class="mine-item" data-id="${m.id}">
+        <div class="soft">${MODE_NAME[m.mode] || ""}</div>
+        <div class="mine-text" id="t-${m.id}">${mixed(m.participant_text || (m.register_choice ? "—" : ""))}</div>
+        <div class="row" style="margin-top:6px"><button class="linkbtn" data-edit="${m.id}">تعديل</button><button class="linkbtn" data-del="${m.id}" style="color:var(--warn)">مسح</button></div>
+      </div>`).join("") : `<p class="soft">بعدك ما أرسلت أي جواب من هالجهاز.</p>`}
+    </div>
+    <div class="card">
+      <h2>موافقاتك</h2>
+      <p class="soft">حفظ التسجيل: ${me && me.consent_audio ? "موافق" : "مو موافق"} · تدريب الذكاء الاصطناعي: ${me && me.consent_training ? "موافق" : "مو موافق"}</p>
+      <div class="actions" style="flex-direction:column">
+        <button class="btn" id="wTrain" ${me && me.consent_training ? "" : "disabled"}>سحب موافقة تدريب الذكاء الاصطناعي</button>
+        <button class="btn" id="wAudio" ${me && me.consent_audio ? "" : "disabled"}>مسح كل تسجيلاتي الصوتية</button>
+        <button class="btn" id="wAll" style="color:var(--warn)">مسح كل إجاباتي ومعلوماتي</button>
+        <button class="btn" id="cEdit">غيّر موافقاتي</button>
+      </div>
+      <p class="msg" id="msg" role="alert"></p>
+    </div>
+    <div class="card">
+      <h2>رمز الاسترجاع</h2>
+      <p class="soft">احفظه بمكان آمن. بيه تگدر تشوف وتمسح إجاباتك من جهاز ثاني. لا تنطيه لأحد.</p>
+      <div class="code" id="code">${esc(KEY)}</div>
+      <div class="actions"><button class="btn" id="copy">انسخ الرمز</button></div>
+    </div>
+    <button class="linkbtn" id="back">رجوع للأسئلة</button>`);
+  app.querySelectorAll("[data-del]").forEach(b=>b.onclick = async ()=>{
+    if(b.dataset.armed !== "1"){ b.dataset.armed = "1"; b.textContent = "متأكد؟ اضغط مرة ثانية"; return; }
+    const res = await call("POST", { action:"delete", id:b.dataset.del }).catch(()=>null);
+    if(!res || !res.ok) return $("msg").textContent = errText(res);
+    mine = mine.filter(m=>m.id !== b.dataset.del); mineScreen();
+  });
+  app.querySelectorAll("[data-edit]").forEach(b=>b.onclick = ()=>{
+    const m = mine.find(x=>x.id === b.dataset.edit); const box = $("t-" + m.id);
+    box.innerHTML = `<textarea id="e-${m.id}" maxlength="1000">${esc(m.participant_text)}</textarea><button class="btn" id="s-${m.id}" style="margin-top:6px">حفظ</button>`;
+    $("s-" + m.id).onclick = async ()=>{
+      const res = await call("POST", { action:"edit", id:m.id, text:$("e-" + m.id).value, rationale:m.rationale || "" }).catch(()=>null);
+      if(!res || !res.ok) return $("msg").textContent = errText(res);
+      Object.assign(m, res.j.contribution); mineScreen();
+    };
+  });
+  const withdraw = (scope, armedText, done) => async ev => {
+    const b = ev.currentTarget;
+    if(b.dataset.armed !== "1"){ b.dataset.armed = "1"; b.textContent = armedText; return; }
+    const res = await call("POST", { action:"withdraw", scope }).catch(()=>null);
+    if(!res || !res.ok) return $("msg").textContent = errText(res);
+    done();
+  };
+  $("wTrain").onclick = withdraw("training", "متأكد؟ اضغط مرة ثانية", ()=>{ me.consent_training = false; mineScreen(); });
+  $("wAudio").onclick = withdraw("audio", "متأكد؟ التسجيلات راح تنمسح", ()=>{ me.consent_audio = false; mine.forEach(m=>m.audio_path = ""); mineScreen(); });
+  $("wAll").onclick = withdraw("all", "متأكد؟ كلشي راح ينمسح وما يرجع", ()=>{
+    try{ Object.keys(localStorage).filter(k=>k.startsWith("thinking.")).forEach(k=>store.del(k)); }catch(e){}
+    screen(`<div class="card"><h2>انمسح كلشي</h2><p>إجاباتك وتسجيلاتك ومعلوماتك انمسحت.</p></div>`);
+  });
+  $("cEdit").onclick = consentScreen;
+  $("copy").onclick = ()=>{ navigator.clipboard && navigator.clipboard.writeText(KEY).then(()=>{ $("msg").className = "msg ok"; $("msg").textContent = "انسخ."; }); };
+  $("back").onclick = route;
+}
+
+function restoreScreen(){
+  screen(`<h2>رمز الاسترجاع</h2><div class="card">
+    <p class="soft">الصق الرمز اللي حفظته من الجهاز الثاني.</p>
+    <input type="text" id="rc" dir="ltr" autocomplete="off" spellcheck="false">
+    <div class="actions"><button class="btn primary" id="rgo">استرجع</button><button class="btn" id="rback">رجوع</button></div>
+    <p class="msg err" id="msg" role="alert"></p></div>`);
+  $("rback").onclick = introScreen;
+  $("rgo").onclick = ()=>{
+    const v = $("rc").value.trim();
+    if(!/^[A-Za-z0-9-]{32,64}$/.test(v)) return $("msg").textContent = "الرمز مو صحيح.";
+    KEY = v; store.set(S.key, v);
+    // What the other device showed is not known here.
+    store.put(S.exposure, { items:{}, skills:{}, unknown:true });
+    store.del(S.session); session = null;
+    boot();
+  };
+}
+
+/* ---------- voice: record, play, turn into text, and let the rep correct it ---------- */
+const voice = { rec:null, stream:null, chunks:[], timer:null, tick:null, started:0, blob:null };
+function releaseMic(){
+  clearTimeout(voice.timer); clearInterval(voice.tick);
+  if(voice.rec && voice.rec.state !== "inactive"){ voice.rec.onstop = null; try{ voice.rec.stop(); }catch(e){} }
+  if(voice.stream) voice.stream.getTracks().forEach(x=>x.stop());
+  voice.stream = null; voice.rec = null;
+}
+function recStatus(t){ const s = $("recStatus"); if(s && s.textContent !== t) s.textContent = t; }
+function pickType(){
+  const types = ["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
+  return MediaRecorder.isTypeSupported ? (types.find(x=>MediaRecorder.isTypeSupported(x)) || "") : "";
+}
+async function startRecording(draft, save){
+  const btn = $("recBtn"); btn.disabled = true;
+  try{ voice.stream = await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e){
+    btn.disabled = false;
+    // Typing cannot stand in for read speech (part A), so only the other parts fall back to typing.
+    if(btn.dataset.read === "1") recStatus("المايك مسكّر. اسمح للمتصفح يستخدم المايك، أو تخطّى هالجملة.");
+    else { recStatus("المايك مسكّر. اسمح للمتصفح يستخدم المايك، أو اكتب جوابك."); $("textWrap").hidden = false; }
+    return;
+  }
+  const type = pickType();
+  voice.chunks = [];
+  voice.rec = type ? new MediaRecorder(voice.stream, {mimeType:type}) : new MediaRecorder(voice.stream);
+  voice.rec.ondataavailable = e => { if(e.data && e.data.size) voice.chunks.push(e.data); };
+  voice.rec.onstop = e => finishRecording(new Blob(voice.chunks, {type: e.target.mimeType || type || "audio/webm"}), draft, save);
+  voice.rec.start(); voice.started = Date.now();
+  btn.disabled = false; btn.innerHTML = `<span class="rec-dot" aria-hidden="true"></span> وقّف`;
+  const tick = ()=>{ const s = Math.floor((Date.now()-voice.started)/1000); recStatus(`دا نسجّل ${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`); };
+  tick(); voice.tick = setInterval(tick, 500);
+  voice.timer = setTimeout(stopRecording, MAX_REC_MS);
+}
+function stopRecording(){
+  clearTimeout(voice.timer); clearInterval(voice.tick);
+  if(voice.rec && voice.rec.state !== "inactive") voice.rec.stop();
+}
+async function finishRecording(blob, draft, save){
+  const duration = Date.now() - voice.started;
+  if(voice.stream) voice.stream.getTracks().forEach(x=>x.stop());
+  voice.stream = null; voice.rec = null;
+  const btn = $("recBtn");
+  if(!btn) return;
+  btn.textContent = "🎙️ سجّل مرة ثانية";
+  if(!blob.size) return recStatus("ما وصلنا صوت. جرّب مرة ثانية.");
+  voice.blob = blob;
+  const player = $("player"); player.src = URL.createObjectURL(blob); player.hidden = false;
+  recStatus("دا نحوّل صوتك لنص...");
+  btn.disabled = true;
+  const fd = new FormData(); fd.append("audio", blob);
+  let r, j = {};
+  try{ r = await fetch(VOICE_API, { method:"POST", headers:{"X-Board-Key":KEY}, body: fd }); j = await r.json().catch(()=>({})); }
+  catch(e){ btn.disabled = false; return recStatus("ماكو انترنت. سجّل مرة ثانية بعدين أو اكتب جوابك."); }
+  btn.disabled = false;
+  if(r.status === 503 || r.status === 404){
+    voiceServer = false;
+    if(btn.dataset.read === "1") return recStatus("تحويل الصوت لنص مو متوفر هسه، فهالجزء ما يشتغل. تگدر تتخطاه.");
+    $("textWrap").hidden = false; return recStatus("تحويل الصوت لنص مو متوفر هسه. اكتب جوابك.");
+  }
+  if(!r.ok || !j.text) return recStatus(r.status === 429 ? "هواية تسجيلات. استنى شوية أو اكتب." : r.status === 422 ? "ما سمعنا كلام. قرّب التلفون وجرّب." : "ما گدرنا نحوّله. جرّب مرة ثانية أو اكتب.");
+  draft.rawAsr = j.text; draft.durationMs = Math.min(duration, 120000);
+  $("textWrap").hidden = false;
+  $("answer").value = j.text;
+  save();
+  recStatus("راجع النص وصحّحه إذا بيه غلط، بعدين اضغط إرسال.");
+  $("answer").focus();
+}
+
+$("mineBtn").onclick = ()=>{ if(me) mineScreen(); };
+window.addEventListener("online", ()=>{ const m = $("msg"); if(m && m.textContent === ERRORS.net) m.textContent = "رجع الانترنت. اضغط إرسال."; });
+boot();
+</script>
+</body>
+</html>

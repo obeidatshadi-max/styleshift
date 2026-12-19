@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>مراجعة بنك الأسئلة الذكية · StyleShift trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap">
+<style>
+:root{--paper:#f6f1e9;--ink:#241c14;--soft:#5c5347;--line:#ded2bd;--card:#fffdf8;--accent:#33628f;--accent-soft:#dbe6f0;--warn:#b5402a;--ok:#3f7d5c;color-scheme:light}
+@media (prefers-color-scheme: dark){:root{--paper:#1c1712;--ink:#f2ece0;--soft:#b7ab98;--line:#3c3327;--card:#26201a;--accent:#7aa8d4;--accent-soft:#1e2c3a;--warn:#e0705a;--ok:#6fbb92;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:'Libre Franklin',system-ui,sans-serif;font-size:15px;padding:18px 14px 60px}
+.wrap{max-width:1200px;margin:0 auto}
+h1{font-size:1.4rem;margin:0 0 4px}
+.ar{font-family:'Tajawal',sans-serif;direction:rtl;text-align:right;unicode-bidi:plaintext;font-size:1.02rem;line-height:1.6;white-space:pre-wrap}
+.soft{color:var(--soft);font-size:.85rem}
+.tabs{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}
+.tabs button,.btn{font:inherit;font-weight:600;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:8px 14px;min-height:40px;cursor:pointer}
+.tabs button[aria-selected="true"],.btn.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn.small{padding:4px 10px;min-height:32px;font-size:.85rem}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.bar label{display:flex;flex-direction:column;gap:3px;font-size:.75rem;color:var(--soft);font-weight:600}
+select,input[type=text],input[type=password],textarea{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:6px 8px}
+textarea{width:100%;min-height:60px}
+textarea.ar{font-family:'Tajawal',sans-serif}
+.counts{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px}
+.counts b{font-size:1.3rem;display:block}
+table.gaps{border-collapse:collapse;font-size:.82rem;margin-bottom:12px}
+table.gaps td,table.gaps th{border:1px solid var(--line);padding:3px 8px;text-align:center}
+table.gaps td.zero{color:var(--warn);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.card.stale{border-color:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:8px 0}
+.cell{border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
+.cell h4{margin:0 0 4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{font-size:.8rem;border:1px solid var(--line);border-radius:99px;padding:3px 9px;display:flex;gap:4px;align-items:center;cursor:pointer}
+.meta{font-size:.78rem;color:var(--soft);display:flex;flex-wrap:wrap;gap:4px 12px}
+.badge{font-size:.7rem;font-weight:700;padding:2px 7px;border-radius:5px;background:var(--accent-soft);color:var(--accent)}
+.badge.warn{background:var(--warn);color:#fff}
+details{margin-top:6px}
+summary{cursor:pointer;font-weight:600;font-size:.88rem}
+.msg{font-size:.85rem;min-height:1.2em}.msg.err{color:var(--warn)}.msg.ok{color:var(--ok)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.credit{font-size:.78rem;color:var(--soft);margin-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="ar" style="text-align:left;direction:rtl;display:inline-block">مراجعة بنك الأسئلة الذكية</h1>
+  <p class="soft">Smart Questions bank: trainer review. Seed rows and live answers are kept apart. Nothing here is scored automatically.</p>
+
+  <div id="login" class="card">
+    <label class="soft">Trainer key <input type="password" id="key" autocomplete="off"></label>
+    <button class="btn primary" id="enter">Open</button>
+    <p class="msg err" id="loginMsg" role="alert"></p>
+  </div>
+
+  <div id="main" hidden>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="answers" aria-selected="true">Answers</button>
+      <button role="tab" data-tab="bank" aria-selected="false">Bank (seed + edits)</button>
+      <button role="tab" data-tab="export" aria-selected="false">Export</button>
+      <button class="btn" id="logout" style="margin-inline-start:auto">Lock</button>
+    </div>
+
+    <section id="tab-answers">
+      <div class="counts" id="counts"></div>
+      <div id="gaps"></div>
+      <div class="bar" id="aFilters"></div>
+      <p class="soft" id="aShown"></p>
+      <div id="answers"></div>
+    </section>
+
+    <section id="tab-bank" hidden>
+      <div class="bar">
+        <button class="btn primary" id="seed">Load seed bank</button>
+        <span class="soft">Safe to repeat: existing rows, edits and review states are never changed.</span>
+        <span class="msg" id="seedMsg"></span>
+      </div>
+      <div class="bar" id="bFilters"></div>
+      <p class="soft" id="bShown"></p>
+      <div id="bank"></div>
+    </section>
+
+    <section id="tab-export" hidden>
+      <div class="card">
+        <p class="soft">Only approved, current (not stale), non-sensitive, non-duplicate, non-demo answers of reps whose current consent allows it. Withdrawn answers are already deleted. Training exports also need current model-training consent. One mode per file; train/dev/test split is by contributor.</p>
+        <div class="row">
+          <label class="soft">Mode <select id="xMode"><option>C</option><option>D</option><option>B</option><option>A</option></select></label>
+          <label class="soft">Purpose <select id="xPurpose"><option value="review">review</option><option value="training">training</option></select></label>
+          <label class="soft">Format <select id="xFormat"><option>csv</option><option>json</option><option>jsonl</option><option value="audio_manifest">private audio manifest (10-minute links)</option></select></label>
+          <button class="btn primary" id="xGo">Download</button>
+        </div>
+        <p class="msg" id="xMsg"></p>
+      </div>
+    </section>
+  </div>
+  <p class="credit">The nine skills are Richard Paul and Linda Elder's intellectual standards (The Miniature Guide to Critical Thinking Concepts and Tools). Iraqi adaptations are training examples, not recordings or verified quotations. Style labels are trainer hypotheses about a moment, never a personality judgement.</p>
+</div>
+<script>
+"use strict";
+const API = "/api/thinking/trainer";
+const $ = id => document.getElementById(id);
+let KEY = sessionStorage.getItem("thinking.trainerKey") || "";
+let answers = [], items = [], counts = null;
+const SKILLS = ["clarity","accuracy","precision","relevance","depth","breadth","logic","significance","fairness"];
+const LABELS = ["respect_status","permission","softening","learning","agreement_before_challenge","collaboration","code_switching","evidence_seeking","excessive_deference","direct_question","indirect_question","statement_not_question","leading","closed_question","open_question"];
+const SCALES = ["conciseness","formality","directness","warmth","assertiveness","deference","suitability"];
+const CONTEXT = ["physician_behavior","time","relationship","objection","visit_stage","disagreement"];
+const STATUSES = ["pending","needs_review","approved","rejected","duplicate"];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const opt = (v, cur, label) => `<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(label ?? (v || "all"))}</option>`;
+
+async function api(method, body, query){
+  const r = await fetch(API + (query || ""), { method, headers:{ "X-Trainer-Key":KEY, ...(body?{"Content-Type":"application/json"}:{}) }, body: body?JSON.stringify(body):undefined });
+  const j = await r.json().catch(()=>({}));
+  return { ok:r.ok, status:r.status, j };
+}
+
+async function enter(){
+  $("loginMsg").textContent = "";
+  const res = await api("GET", null, "?view=contributions").catch(()=>null);
+  if(!res || !res.ok){ $("loginMsg").textContent = res && res.status === 401 ? "Wrong key." : res && res.status === 404 ? "The bank is off (THINKING_BANK_ENABLED / THINKING_TRAINER_KEY)." : "Could not connect."; return; }
+  sessionStorage.setItem("thinking.trainerKey", KEY);
+  answers = res.j.contributions; counts = res.j.counts;
+  $("login").hidden = true; $("main").hidden = false;
+  renderCounts(); renderAFilters(); renderAnswers();
+  const b = await api("GET", null, "?view=items");
+  if(b.ok){ items = b.j.items; renderBFilters(); renderBank(); }
+}
+$("enter").onclick = ()=>{ KEY = $("key").value.trim(); enter(); };
+$("key").addEventListener("keydown", e=>{ if(e.key === "Enter"){ KEY = $("key").value.trim(); enter(); } });
+$("logout").onclick = ()=>{ sessionStorage.removeItem("thinking.trainerKey"); location.reload(); };
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick = ()=>{
+  document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected", String(x === b)));
+  ["answers","bank","export"].forEach(t=>$("tab-" + t).hidden = t !== b.dataset.tab);
+});
+
+/* ---------- answers ---------- */
+function renderCounts(){
+  $("counts").innerHTML = [["Answers (live)", counts.answers], ["Distinct contributors", counts.contributors], ["Skips", counts.skips], ["Demo rows", counts.demo]]
+    .map(([l,n])=>`<div><b>${n}</b><span class="soft">${l}</span></div>`).join("");
+  const g = counts.bySkillAndMode;
+  $("gaps").innerHTML = `<table class="gaps"><tr><th>Skill gaps</th><th>C</th><th>D</th><th>B</th><th>A</th></tr>${
+    SKILLS.map(s=>`<tr><td style="text-align:left">${s}</td>${["C","D","B","A"].map(m=>`<td class="${g[s][m]?"":"zero"}">${g[s][m]}</td>`).join("")}</tr>`).join("")}</table>`;
+}
+const F = { skill:"", mode:"", region:"", exp:"", mix:"", status:"", audio:"", training:"", q:"" };
+function renderAFilters(){
+  const uniq = k => [...new Set(answers.map(a=>a[k]).filter(Boolean))].sort();
+  $("aFilters").innerHTML = `
+    <label>Skill<select data-f="skill">${opt("",F.skill)}${SKILLS.map(s=>opt(s,F.skill)).join("")}</select></label>
+    <label>Mode<select data-f="mode">${opt("",F.mode)}${["C","D","B","A"].map(s=>opt(s,F.mode)).join("")}</select></label>
+    <label>Region<select data-f="region">${opt("",F.region)}${uniq("region").map(s=>opt(s,F.region)).join("")}</select></label>
+    <label>Experience<select data-f="exp">${opt("",F.exp)}${uniq("experience_band").map(s=>opt(s,F.exp)).join("")}</select></label>
+    <label>Language mix<select data-f="mix">${opt("",F.mix)}${uniq("language_mix").map(s=>opt(s,F.mix)).join("")}</select></label>
+    <label>Status<select data-f="status">${opt("",F.status)}${STATUSES.map(s=>opt(s,F.status)).join("")}<option value="stale" ${F.status==="stale"?"selected":""}>stale approval</option></select></label>
+    <label>Audio<select data-f="audio">${opt("",F.audio)}${opt("yes",F.audio)}${opt("no",F.audio)}</select></label>
+    <label>Training consent<select data-f="training">${opt("",F.training)}${opt("yes",F.training)}${opt("no",F.training)}</select></label>
+    <label>Search<input type="text" data-f="q" value="${esc(F.q)}" dir="auto"></label>
+    <label><span>&nbsp;</span><span class="row"><input type="checkbox" id="showSkips"> skips</span></label>`;
+  $("aFilters").querySelectorAll("[data-f]").forEach(el=>el.addEventListener("input", ()=>{ F[el.dataset.f] = el.value; renderAnswers(); }));
+  $("showSkips").onchange = renderAnswers;
+}
+const norm = s => String(s||"").normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/[ىی]/g,"ي").replace(/[کگ]/g,"ك").replace(/چ/g,"ج").replace(/ة/g,"ه").toLowerCase();
+function visibleAnswers(){
+  const q = norm(F.q).trim();
+  return answers.filter(a=>
+    ($("showSkips")?.checked || !a.skipped) &&
+    (!F.skill || a.skill === F.skill) && (!F.mode || a.mode === F.mode) && (!F.region || a.region === F.region) &&
+    (!F.exp || a.experience_band === F.exp) && (!F.mix || a.language_mix === F.mix) &&
+    (!F.status || (F.status === "stale" ? a.review_status === "approved" && a.approved_version !== a.content_version : a.review_status === F.status)) &&
+    (!F.audio || (F.audio === "yes") === !!a.has_audio) && (!F.training || (F.training === "yes") === !!a.consent_training) &&
+    (!q || (a.search_text || "").includes(q) || norm(a.trainer_text).includes(q)));
+}
+function renderAnswers(){
+  const list = visibleAnswers();
+  $("aShown").textContent = `${list.length} shown`;
+  $("answers").innerHTML = list.slice(0, 300).map(answerCard).join("");
+  list.slice(0, 300).forEach(a=>wireAnswer(a.id));
+}
+function answerCard(a){
+  const stale = a.review_status === "approved" && a.approved_version !== a.content_version;
+  const ann = a.annotations || {};
+  const chk = (name, list, sel) => list.map(v=>`<label><input type="checkbox" name="${name}" value="${v}" ${(sel||[]).includes(v)?"checked":""}>${v}</label>`).join("");
+  return `<div class="card ${stale?"stale":""}" id="a-${a.id}">
+    <div class="meta">
+      <span class="badge">${esc(a.mode)}</span><span class="badge ${a.review_status==="approved"&&!stale?"":"warn"}">${esc(stale?"stale approval":a.review_status)}</span>
+      <span>item ${esc(a.item_id)} v${a.item_version}</span>${a.context_id?`<span>context ${esc(a.context_id)}</span>`:""}${a.register_choice?`<span>chose ${esc(a.register_choice)}</span>`:""}
+      <span>intended: ${esc(a.skill || "—")}</span><span>input: ${esc(a.input_method)}${a.is_read_speech?" · read speech":""}</span>
+      <span>${a.guided?"guided":"spontaneous"}</span><span>exposure item/skill: ${esc(a.exposure_item)}/${esc(a.exposure_skill)}</span>
+      <span>contributor ${esc(a.contributor)}${a.pseudonym?` (${esc(a.pseudonym)})`:""}</span><span>${esc(a.region||"")} ${esc(a.experience_band||"")} ${esc(a.language_mix||"")}</span>
+      <span>consent: text${a.consent_audio?", audio":""}${a.consent_training?", training":""}</span><span>${esc((a.created_at||"").slice(0,16).replace("T"," "))}</span>${a.skipped?`<span class="badge warn">skip</span>`:""}
+    </div>
+    <div class="grid">
+      <div class="cell"><h4>Reference shown</h4><div class="ar">${esc(a.reference_text)}</div></div>
+      <div class="cell"><h4>Raw speech-to-text</h4><div class="ar">${esc(a.raw_asr || "—")}</div></div>
+      <div class="cell"><h4>Participant text</h4><div class="ar">${esc(a.participant_text || "—")}</div></div>
+      <div class="cell"><h4>Rationale</h4><div class="ar">${esc(a.rationale || "—")}</div></div>
+      <div class="cell"><h4>Trainer edit (raw stays)</h4><textarea class="ar" data-k="trainer_text" maxlength="1000">${esc(a.trainer_text)}</textarea></div>
+      <div class="cell"><h4>Search copy</h4><div class="soft ar">${esc(a.search_text)}</div></div>
+    </div>
+    ${a.has_audio?`<div class="row"><button class="btn small" data-play>Play recording</button><audio controls hidden></audio></div>`:""}
+    <details><summary>Annotate</summary>
+      <p class="soft">Demonstrated skills</p><div class="chips">${chk("skills", SKILLS, a.demonstrated_skills)}</div>
+      <p class="soft">Markers</p><div class="chips">${chk("labels", LABELS, a.labels)}</div>
+      <div class="grid">
+        <div class="cell"><h4>Evidence from the answer</h4><textarea data-k="evidence" class="ar" maxlength="600">${esc(a.evidence)}</textarea></div>
+        <div class="cell"><h4>Notes</h4><textarea data-k="notes" maxlength="1000">${esc(a.notes)}</textarea></div>
+        <div class="cell"><h4>Alternative interpretation</h4><textarea data-k="alt_interpretation" maxlength="600">${esc(a.alt_interpretation)}</textarea></div>
+      </div>
+      <div class="row">${SCALES.map(s=>`<label class="soft">${s}<select data-scale="${s}">${["","low","mid","high"].map(v=>opt(v, ann[s]||"", v||"—")).join("")}</select></label>`).join("")}</div>
+      <div class="row" style="margin-top:6px">${CONTEXT.map(c=>`<label class="soft">${c}<input type="text" data-ctx="${c}" maxlength="120" value="${esc(ann[c]||"")}"></label>`).join("")}</div>
+      <div class="row" style="margin-top:6px">
+        <label class="soft"><input type="checkbox" data-b="unclear" ${a.unclear?"checked":""}> unclear</label>
+        <label class="soft"><input type="checkbox" data-b="sensitive" ${a.sensitive?"checked":""}> sensitive data (never exported)</label>
+        <label class="soft">duplicate of <input type="text" data-k="duplicate_of" value="${esc(a.duplicate_of||"")}" placeholder="answer id" size="38"></label>
+      </div>
+    </details>
+    <div class="row" style="margin-top:8px">
+      <label class="soft">Status <select data-status>${STATUSES.map(s=>opt(s, stale ? "needs_review" : a.review_status)).join("")}</select></label>
+      <button class="btn primary small" data-save>Save</button>
+      <span class="msg" data-msg></span>
+    </div>
+    <div class="soft">id ${esc(a.id)} · version ${a.content_version}${a.approved_version?` · approved v${a.approved_version}`:""}</div>
+  </div>`;
+}
+function wireAnswer(id){
+  const card = $("a-" + id); if(!card) return;
+  const a = answers.find(x=>x.id === id);
+  const play = card.querySelector("[data-play]");
+  if(play) play.onclick = async ()=>{
+    const res = await api("POST", { action:"audio", id });
+    const m = card.querySelector("[data-msg]");
+    if(!res.ok){ m.className = "msg err"; m.textContent = res.j.error || "Could not load."; return; }
+    const au = card.querySelector("audio"); au.src = res.j.url; au.hidden = false; au.play().catch(()=>{});
+  };
+  card.querySelector("[data-save]").onclick = async ()=>{
+    const m = card.querySelector("[data-msg]");
+    const body = { action:"review", id, seenVersion:a.content_version, status: card.querySelector("[data-status]").value,
+      trainer_text: card.querySelector('[data-k="trainer_text"]').value,
+      evidence: card.querySelector('[data-k="evidence"]').value, notes: card.querySelector('[data-k="notes"]').value,
+      alt_interpretation: card.querySelector('[data-k="alt_interpretation"]').value,
+      labels: [...card.querySelectorAll('input[name="labels"]:checked')].map(x=>x.value),
+      demonstrated_skills: [...card.querySelectorAll('input[name="skills"]:checked')].map(x=>x.value),
+      unclear: card.querySelector('[data-b="unclear"]').checked, sensitive: card.querySelector('[data-b="sensitive"]').checked,
+      duplicate_of: card.querySelector('[data-k="duplicate_of"]').value.trim() || null,
+      annotations: Object.fromEntries([...card.querySelectorAll("[data-scale]")].map(s=>[s.dataset.scale, s.value]).concat([...card.querySelectorAll("[data-ctx]")].map(c=>[c.dataset.ctx, c.value]))) };
+    // An edited text cannot be approved in the same save: it needs a fresh review.
+    if(body.trainer_text.trim() !== (a.trainer_text || "") && body.status === "approved") body.status = "needs_review";
+    const res = await api("POST", body);
+    if(!res.ok){
+      m.className = "msg err"; m.textContent = res.j.error || "Could not save.";
+      if(res.status === 409 && res.j.contribution){ m.textContent += " Reloading this card."; refreshOne(id); }
+      return;
+    }
+    Object.assign(a, res.j.contribution);
+    // Only this card is redrawn, so unsaved work on other cards stays.
+    card.outerHTML = answerCard(a); wireAnswer(id);
+    const m2 = $("a-" + id).querySelector("[data-msg]"); m2.className = "msg ok"; m2.textContent = "Saved.";
+  };
+}
+async function refreshOne(id){
+  const res = await api("GET", null, "?view=contributions");
+  if(!res.ok) return;
+  const fresh = res.j.contributions.find(x=>x.id === id);
+  if(!fresh) return;
+  const a = answers.find(x=>x.id === id); Object.assign(a, fresh);
+  const card = $("a-" + id); if(card){ card.outerHTML = answerCard(a); wireAnswer(id); }
+}
+
+/* ---------- bank ---------- */
+const B = { skill:"", status:"", kind:"", group:"" };
+function renderBFilters(){
+  const kinds = [...new Set(items.map(i=>i.kind))].sort(), groups = [...new Set(items.map(i=>i.source_group))].sort();
+  $("bFilters").innerHTML = `
+    <label>Skill<select data-b="skill">${opt("",B.skill)}${SKILLS.map(s=>opt(s,B.skill)).join("")}<option value="none" ${B.skill==="none"?"selected":""}>no skill</option></select></label>
+    <label>Status<select data-b="status">${opt("",B.status)}${STATUSES.map(s=>opt(s,B.status)).join("")}<option value="stale" ${B.status==="stale"?"selected":""}>stale approval</option></select></label>
+    <label>Kind<select data-b="kind">${opt("",B.kind)}${kinds.map(s=>opt(s,B.kind)).join("")}</select></label>
+    <label>Source<select data-b="group">${opt("",B.group)}${groups.map(s=>opt(s,B.group)).join("")}</select></label>`;
+  $("bFilters").querySelectorAll("[data-b]").forEach(el=>el.addEventListener("input", ()=>{ B[el.dataset.b] = el.value; renderBank(); }));
+}
+function renderBank(){
+  const list = items.filter(i=>
+    (!B.skill || (B.skill === "none" ? !i.skill : i.skill === B.skill)) && (!B.kind || i.kind === B.kind) && (!B.group || i.source_group === B.group) &&
+    (!B.status || (B.status === "stale" ? i.review_status === "approved" && i.approved_version !== i.version : i.review_status === B.status)));
+  const approved = items.filter(i=>i.review_status === "approved" && i.approved_version === i.version).length;
+  $("bShown").textContent = `${list.length} shown · ${items.length} in the bank · ${approved} approved for participants`;
+  $("bank").innerHTML = list.map(itemCard).join("");
+  list.forEach(i=>wireItem(i.id));
+}
+function itemCard(i){
+  const stale = i.review_status === "approved" && i.approved_version !== i.version;
+  const meta = i.meta || {};
+  return `<div class="card ${stale?"stale":""}" id="i-${i.id}">
+    <div class="meta"><b>${esc(i.id)}</b><span class="badge">${esc(i.kind)}</span><span class="badge ${i.review_status==="approved"&&!stale?"":"warn"}">${esc(stale?"stale approval":i.review_status)}</span>
+      <span>skill: ${esc(i.intended_skill || "—")}</span><span>source: ${esc(i.source_group)}</span><span>v${i.version}</span>${i.trainer_only?`<span class="badge warn">trainer only</span>`:""}
+      ${(i.flags||[]).map(f=>`<span class="badge warn">${esc(f)}</span>`).join("")}${(i.linked_to||[]).length?`<span>linked: ${esc(i.linked_to.join(", "))}</span>`:""}</div>
+    <div class="grid">
+      <div class="cell"><h4>Source wording (never changed)</h4><div class="ar">${esc(i.text_ar)}</div>${i.text_ar_f?`<h4 style="margin-top:6px">Feminine variant (drafted)</h4><div class="ar">${esc(i.text_ar_f)}</div>`:""}</div>
+      ${i.suggested_revision?`<div class="cell"><h4>Suggested revision</h4><div class="ar">${esc(i.suggested_revision)}</div><button class="btn small" data-use>Use as trainer edit</button></div>`:""}
+      <div class="cell"><h4>Trainer edit (participants see this when set)</h4><textarea class="ar" data-k="trainer_text_ar" maxlength="1200">${esc(i.trainer_text_ar)}</textarea>
+        ${i.text_ar_f||i.trainer_text_ar_f?`<h4>Trainer feminine edit</h4><textarea class="ar" data-k="trainer_text_ar_f" maxlength="1200">${esc(i.trainer_text_ar_f)}</textarea>`:""}</div>
+      ${Object.keys(meta).length?`<div class="cell"><h4>Trainer-only notes</h4>${Object.entries(meta).map(([k,v])=>`<div><span class="soft">${esc(k)}:</span> <span class="ar" style="display:inline">${esc(v)}</span></div>`).join("")}</div>`:""}
+      <div class="cell"><h4>Participant preview</h4><div class="ar">${esc(i.trainer_text_ar || i.text_ar)}</div><div class="soft">${esc(i.source_note)}</div></div>
+    </div>
+    <div class="row">
+      <label class="soft">Note <input type="text" data-k="review_note" maxlength="500" value="${esc(i.review_note)}" size="40"></label>
+      <label class="soft">Duplicate of <input type="text" data-k="duplicate_of" value="${esc(i.duplicate_of||"")}" size="8"></label>
+      <label class="soft">Status <select data-status>${STATUSES.map(s=>opt(s, stale ? "needs_review" : i.review_status)).join("")}</select></label>
+      <button class="btn primary small" data-save>Save</button><span class="msg" data-msg></span>
+    </div>
+  </div>`;
+}
+function wireItem(id){
+  const card = $("i-" + id); if(!card) return;
+  const i = items.find(x=>x.id === id);
+  const use = card.querySelector("[data-use]");
+  if(use) use.onclick = ()=>{ card.querySelector('[data-k="trainer_text_ar"]').value = i.suggested_revision; };
+  card.querySelector("[data-save]").onclick = async ()=>{
+    const m = card.querySelector("[data-msg]");
+    const body = { action:"item_review", id, seenVersion:i.version, review_note: card.querySelector('[data-k="review_note"]').value,
+      duplicate_of: card.querySelector('[data-k="duplicate_of"]').value.trim() || null,
+      trainer_text_ar: card.querySelector('[data-k="trainer_text_ar"]').value };
+    const f = card.querySelector('[data-k="trainer_text_ar_f"]'); if(f) body.trainer_text_ar_f = f.value;
+    const status = card.querySelector("[data-status]").value;
+    const edited = body.trainer_text_ar.trim() !== (i.trainer_text_ar || "") || (f && f.value.trim() !== (i.trainer_text_ar_f || ""));
+    if(status !== i.review_status || (status === "approved" && i.approved_version !== i.version)) body.status = edited && status === "approved" ? "needs_review" : status;
+    const res = await api("POST", body);
+    if(!res.ok){ m.className = "msg err"; m.textContent = res.j.error || "Could not save."; if(res.j.item){ Object.assign(i, res.j.item); } return; }
+    Object.assign(i, res.j.item);
+    card.outerHTML = itemCard(i); wireItem(id);
+    const m2 = $("i-" + id).querySelector("[data-msg]"); m2.className = "msg ok";
+    m2.textContent = edited ? "Saved as a new version. Review it again before approving." : "Saved.";
+  };
+}
+$("seed").onclick = async ()=>{
+  $("seedMsg").textContent = "Loading...";
+  const res = await api("POST", { action:"seed" });
+  if(!res.ok){ $("seedMsg").textContent = res.j.error || "Could not load."; return; }
+  $("seedMsg").textContent = `${res.j.added} added, ${res.j.total - res.j.added} already there (kept as they are).`;
+  const b = await api("GET", null, "?view=items");
+  if(b.ok){ items = b.j.items; renderBFilters(); renderBank(); }
+};
+
+/* ---------- export ---------- */
+$("xGo").onclick = async ()=>{
+  $("xMsg").textContent = "Preparing...";
+  const res = await api("POST", { action:"export", mode:$("xMode").value, purpose:$("xPurpose").value, format:$("xFormat").value });
+  if(!res.ok){ $("xMsg").textContent = res.j.error || "Could not export."; return; }
+  const blob = new Blob([res.j.content], { type: res.j.mime + ";charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = res.j.filename; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+  $("xMsg").textContent = `${res.j.count} records in ${res.j.filename}.`;
+};
+
+if(KEY) enter();
+</script>
+</body>
+</html>

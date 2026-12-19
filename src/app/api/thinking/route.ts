@@ -13,7 +13,7 @@ import {
  * access and never returns skill names, hints before an attempt, style labels or sample answers.
  *
  * GET ?stage=c         the approved spontaneous situations (mode C) only.
- * GET ?stage=practice  after the C block is finished or skipped: the approved items for D, B and A.
+ * GET ?stage=d | ba     after the C block is finished or skipped: the approved items for D, or for B and A.
  * POST action=consent | profile | submit | edit | delete | hint | c_done | withdraw
  */
 
@@ -22,7 +22,9 @@ const MINE_COLUMNS = 'id, client_id, item_id, context_id, mode, skipped, guided,
 const PROFILE_COLUMNS = 'pseudonym, region, role, experience_band, therapy_area, language_mix, consent_version, consent_text_at, consent_audio, consent_training, c_block_done_at'
 const LIMITS = { participant_text: 1000, raw_asr: 1000, rationale: 600 }
 const C_KINDS = MODE_KINDS.C
-const PRACTICE_KINDS = ['situation', 'guided', 'worksheet', 'practice', 'alternate', 'base_situation', 'context', 'register']
+/** D needs situations, guided questions, contexts and registers; B and A need the reference sentences. */
+const D_KINDS = ['situation', 'guided', 'base_situation', 'context', 'register']
+const BA_KINDS = ['worksheet', 'practice', 'alternate']
 
 type Admin = ReturnType<typeof createAdminClient>
 type Participant = {
@@ -49,10 +51,11 @@ export async function GET(request: Request) {
   const stage = new URL(request.url).searchParams.get('stage') ?? 'c'
   let items: ItemRow[] | null = []
   if (stage === 'c') items = await approvedItems(admin, C_KINDS)
-  else if (stage === 'practice') {
+  else if (stage === 'd' || stage === 'ba') {
     // References and hints unlock only after the spontaneous block, so they cannot shape the C answers.
+    // The B/A reference sentences are sent only when the page reaches B, not during D.
     if (!me?.c_block_done_at) return json({ error: 'Finish or skip the first part first.', locked: true }, 403)
-    items = await approvedItems(admin, PRACTICE_KINDS)
+    items = await approvedItems(admin, stage === 'd' ? D_KINDS : BA_KINDS)
   } else return json({ error: 'Bad request' }, 400)
   if (!items) return json({ error: 'Could not load the questions.' }, 500)
 

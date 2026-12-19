@@ -7,6 +7,7 @@ import { CONSENT_VERSION } from '@/lib/thinking-bank'
 import { approve, fakeAdmin, newState, seededItems, type FakeState } from '@/test/thinkingFakeDb'
 import { GET, POST } from './route'
 import { POST as AUDIO } from './audio/route'
+import { POST as TRANSCRIBE } from './transcribe/route'
 
 const KEY = 'k'.repeat(40)
 let state: FakeState
@@ -59,13 +60,18 @@ describe('/api/thinking participant', () => {
 
   it('keeps practice locked until the C block is finished or skipped', async () => {
     await agree()
-    expect((await get('practice')).status).toBe(403)
+    expect((await get('d')).status).toBe(403)
+    expect((await get('ba')).status).toBe(403)
     expect((await submit({ mode: 'B', itemId: '01-W1' })).status).toBe(403)
     expect((await post({ action: 'c_done' })).status).toBe(200)
-    const body = await (await get('practice')).json()
+    const body = await (await get('d')).json()
     const raw = JSON.stringify(body)
-    expect(body.items.some((i: { kind: string }) => i.kind === 'worksheet')).toBe(true)
-    expect(body.items.some((i: { id: string }) => i.id === '03-FB')).toBe(false)
+    // D does not carry the B/A model sentences.
+    expect(body.items.some((i: { kind: string }) => ['worksheet', 'practice', 'alternate'].includes(i.kind))).toBe(false)
+    expect(body.items.some((i: { kind: string }) => i.kind === 'context')).toBe(true)
+    const ba = await (await get('ba')).json()
+    expect(new Set(ba.items.map((i: { kind: string }) => i.kind))).toEqual(new Set(['worksheet', 'practice', 'alternate']))
+    expect([...body.items, ...ba.items].some((i: { id: string }) => i.id === '03-FB')).toBe(false)
     for (const hidden of ['Driver', 'Analytical', 'Amiable', 'Expressive', 'Highly deferential', 'sample_answer']) expect(raw).not.toContain(hidden)
   })
 
@@ -184,5 +190,24 @@ describe('/api/thinking participant', () => {
     const res = await AUDIO(new Request('http://x/api/thinking/audio', { method: 'POST', headers: { 'x-board-key': KEY }, body: form }))
     expect(res.status).toBe(403)
     expect(state.storage.size).toBe(0)
+  })
+
+  it('transcribes only for a browser that agreed', async () => {
+    vi.stubEnv('TRANSCRIPTION_ENABLED', 'true')
+    vi.stubEnv('OPENAI_API_KEY', 'sk-test')
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ text: 'دكتور شنو تقصد' }), { status: 200 }))
+    const send = () => {
+      const form = new FormData()
+      form.append('audio', new Blob([new Uint8Array(100)], { type: 'audio/webm' }))
+      return TRANSCRIBE(new Request('http://x/api/thinking/transcribe', { method: 'POST', headers: { 'x-board-key': KEY }, body: form }))
+    }
+    expect((await send()).status).toBe(403)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    await agree()
+    const res = await send()
+    expect(res.status).toBe(200)
+    expect((await res.json()).text).toBe('دكتور شنو تقصد')
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    fetchSpy.mockRestore()
   })
 })

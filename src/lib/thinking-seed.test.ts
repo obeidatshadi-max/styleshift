@@ -59,6 +59,8 @@ describe('thinking seed bank', () => {
       expect(d.text_ar_f).toContain('الدكتورة')
     }
     expect(byId.get('03-FB')!.trainer_only).toBe(true)
+    // Every feminine variant was AI-drafted and says so.
+    for (const i of seed.filter(x => x.text_ar_f)) expect(i.flags, i.id).toContain('ai_drafted_feminine')
     expect(byId.get('R4')!.meta?.note).toContain('finish')
   })
 

@@ -1,5 +1,6 @@
 import { checkRateLimit, clientIp } from '@/lib/rate-limit'
-import { MAX_OBJECTION_AUDIO_BYTES as MAX_AUDIO_BYTES, audioExtension, boardKey } from '@/lib/objection-board'
+import { createAdminClient } from '@/lib/supabase-admin'
+import { MAX_OBJECTION_AUDIO_BYTES as MAX_AUDIO_BYTES, audioExtension, boardKey, ownerHash } from '@/lib/objection-board'
 import { OFF, json, thinkingEnabled } from '@/lib/thinking-bank'
 
 /**
@@ -20,7 +21,8 @@ export async function POST(request: Request) {
   const apiKey = process.env.OPENAI_API_KEY
   if (process.env.TRANSCRIPTION_ENABLED !== 'true' || !apiKey) return json({ error: 'Voice is not available.' }, 503)
   const key = boardKey(request)
-  if (!key) return json({ error: 'Bad request' }, 400)
+  const owner = ownerHash(request)
+  if (!key || !owner) return json({ error: 'Bad request' }, 400)
 
   const length = Number(request.headers.get('content-length'))
   if (Number.isFinite(length) && length > MAX_BODY_BYTES) return json({ error: 'Recording too long. Keep it under a minute.' }, 413)
@@ -34,6 +36,11 @@ export async function POST(request: Request) {
   if (!(await checkRateLimit('thinking-voice-ip-day', clientIp(request), DAILY_CAP_PER_IP, 86400)) ||
       !(await checkRateLimit('thinking-voice-day', 'all', DAILY_CAP, 86400)))
     return json({ error: 'Voice is busy today. Please type your answer.' }, 429)
+
+  // Current consent, checked here: no clip goes to the provider from a browser that has not agreed.
+  const { data: who } = await createAdminClient().from('thinking_participants').select('consent_text_at').eq('owner_hash', owner)
+  if (!(who?.[0] as { consent_text_at?: string | null } | undefined)?.consent_text_at)
+    return json({ error: 'Agree first.' }, 403)
 
   const upstream = new FormData()
   upstream.append('file', audio, `answer.${audioExtension(audio.type)}`)

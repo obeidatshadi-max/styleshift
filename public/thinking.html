@@ -169,6 +169,7 @@ function priorExposure(itemId, g){
 /* ---------- state ---------- */
 let me = null;            // participant row (consent, c_block_done_at)
 let cItems = [], pItems = [], mine = [];
+const loaded = {};
 let session = store.json(S.session, null);
 let form = store.json(S.form, "m");
 let voiceOn = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
@@ -192,9 +193,15 @@ async function boot(){
   if(me && me.c_block_done_at) await loadPractice();
   route();
 }
+/** D items after the C block; the B/A reference sentences only once the page reaches B. */
 async function loadPractice(){
-  const res = await call("GET", null, "practice").catch(()=>null);
-  if(res && res.ok){ pItems = res.j.items || []; mine = res.j.mine || mine; }
+  const stages = ["d"];
+  if(session && ["B","A"].includes(session.block)) stages.push("ba");
+  for(const st of stages){
+    if(loaded[st]) continue;
+    const res = await call("GET", null, st).catch(()=>null);
+    if(res && res.ok){ pItems = pItems.concat(res.j.items || []); mine = res.j.mine || mine; loaded[st] = true; }
+  }
 }
 function route(){
   if(!me || !me.consent_text_at || me.consent_version !== window.CONSENT_VERSION) return session ? consentScreen() : introScreen();
@@ -309,7 +316,12 @@ function planFor(block, round){
   return tasks;
 }
 function tasksOf(block){
-  if(block === "C") return session.order.filter(id=>cItems.some(i=>i.id===id)).map(id=>({ mode:"C", itemId:id, g:(cItems.find(i=>i.id===id)||{}).g }));
+  if(block === "C"){
+    // Situations approved after this session started join it, in an order seeded by the session.
+    const missing = cItems.map(i=>i.id).filter(id=>!session.order.includes(id));
+    if(missing.length){ session.order = session.order.concat(shuffled(missing, session.id + missing.join())); saveSession(); }
+    return session.order.filter(id=>cItems.some(i=>i.id===id)).map(id=>({ mode:"C", itemId:id, g:(cItems.find(i=>i.id===id)||{}).g }));
+  }
   const k = `${block}${session.round}`;
   if(!session.plans[k]){ session.plans[k] = planFor(block, session.round); saveSession(); }
   return session.plans[k];
@@ -433,7 +445,7 @@ async function submit(task, draft, key, skipped){
     action:"submit", clientId:draft.clientId, sessionId:session.id, mode:task.mode, itemId:task.itemId, contextId:task.contextId,
     registerChoice: task.registers && !skipped ? draft.register : undefined, skipped, guided: !!task.retry,
     exposureItem:draft.exposure.item, exposureSkill:draft.exposure.skill, inputMethod:method,
-    rawAsr: draft.rawAsr || "", text, rationale: draft.rationale || "", durationMs: draft.durationMs, addressForm: form,
+    rawAsr: draft.rawAsr || "", text, rationale: draft.rationale || "", durationMs: draft.durationMs, addressForm: task.mode === "D" ? form : "m",
   }).catch(()=>null);
   $("send").disabled = $("skip").disabled = false;
   if(!res || !res.ok){ msg.className = "msg err"; msg.textContent = errText(res); return; }
@@ -479,6 +491,8 @@ async function skipCBlock(){ session.idx = tasksOf("C").length; saveSession(); s
 async function blockEnd(){
   const b = session.block;
   if(b === "C"){
+    // Nothing approved yet: do not mark the spontaneous part as done, or it would be skipped for good.
+    if(!cItems.length) return screen(`<div class="card"><h2>الأسئلة بعدها تحت المراجعة</h2><p class="soft">المدرب يراجعها هسه. ارجع للرابط بعدين.</p></div>`);
     const res = await call("POST", { action:"c_done" }).catch(()=>null);
     if(!res || !res.ok) return screen(`<div class="card"><p>${errText(res)}</p><button class="btn" onclick="blockEnd()">جرّب مرة ثانية</button></div>`);
     me.c_block_done_at = me.c_block_done_at || new Date().toISOString();
@@ -493,7 +507,7 @@ async function blockEnd(){
       ${nextBlock ? `<button class="btn primary" id="cont">كمّل</button>` : `<button class="btn primary" id="more">زيد تمارين</button>`}
       <button class="btn" id="stop">كفاية، خلّصت</button>
     </div></div>`);
-  if($("cont")) $("cont").onclick = ()=>{ session.block = nextBlock; session.idx = 0; saveSession(); showTask(); };
+  if($("cont")) $("cont").onclick = async ()=>{ session.block = nextBlock; session.idx = 0; saveSession(); await loadPractice(); showTask(); };
   if($("more")) $("more").onclick = ()=>{ session.round++; session.block = "D"; session.idx = 0; saveSession(); showTask(); };
   $("stop").onclick = finishAll;
 }

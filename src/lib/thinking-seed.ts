@@ -51,7 +51,7 @@ export interface SeedItem {
   /** The skill the item was written to practise (null for contexts that pair with every skill). */
   intended_skill: Skill | null
   text_ar: string
-  /** A feminine-address variant ("دكتورة"), drafted for StyleShift; needs native review. */
+  /** A feminine-address variant ("دكتورة"), AI-drafted (Claude) for StyleShift; flagged ai_drafted_feminine, needs native review. */
   text_ar_f?: string
   /** Trainer-only notes and answers. Never sent to participants. */
   meta?: Record<string, string>
@@ -381,14 +381,16 @@ export function buildSeed(): SeedItem[] {
     id: 'D-BASE', skill: 'clarity', code: 'DB', kind: 'base_situation', source_group: 'd_context_bank', intended_skill: 'clarity',
     text_ar: 'الدكتور گالك إن النتيجة مو مثل ما توقّع. تريد تفهم قصده.',
     text_ar_f: 'الدكتورة گالتلك إن النتيجة مو مثل ما توقّعت. تريد تفهم قصدها.',
-    source_note: 'Neutral clarity task used with every D context.',
+    flags: ['ai_drafted_feminine'],
+    source_note: 'Neutral clarity task used with every D context. Feminine variant AI-drafted (Claude), needs native review.',
   })
   for (const d of D_CONTEXTS) {
     items.push({
       id: d.id, skill: null, code: d.id, kind: 'context', source_group: 'd_context_bank', intended_skill: null,
       text_ar: d.text, text_ar_f: d.text_f,
       meta: { style_hypothesis: d.style, sample_answer: d.sample, sample_answer_f: d.sample_f, note: 'Style label is a trainer hypothesis about this moment, not a personality judgement.' },
-      source_note: 'Observable physician behaviour. Feminine variant drafted for StyleShift.',
+      flags: ['ai_drafted_feminine'],
+      source_note: 'Observable physician behaviour. Feminine variant and feminine sample answer AI-drafted (Claude), need native review.',
     })
   }
   for (const r of REGISTERS) {
@@ -396,7 +398,8 @@ export function buildSeed(): SeedItem[] {
       id: r.id, skill: 'clarity', code: r.id, kind: 'register', source_group: 'registers', intended_skill: 'clarity',
       text_ar: r.text, text_ar_f: r.text_f,
       meta: { register: r.label, ...(r.id === 'R4' ? { note: 'An opening: ask the learner to finish the question.' } : {}) },
-      source_note: 'Five registers for a single clarification. Feminine variant drafted for StyleShift.',
+      flags: ['ai_drafted_feminine'],
+      source_note: 'Five registers for a single clarification. Feminine variant AI-drafted (Claude), needs native review.',
     })
   }
   return items

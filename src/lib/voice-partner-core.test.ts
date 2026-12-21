@@ -536,3 +536,10 @@ describe('Iraqi dialect', () => {
     expect(IRAQI_DIALECT_LINE).toContain('Match this register')
   })
 })
+
+describe('personaLines — real Iraqi objection wording', () => {
+  it('adds lines for the chosen style in Arabic only', () => {
+    expect(buildOpeningPrompt(doctorFixture(), 'driver', 'ar', '', 'doubt')).toContain('How real Iraqi doctors')
+    expect(buildOpeningPrompt(doctorFixture(), 'driver', 'en', '', 'doubt')).not.toContain('How real Iraqi doctors')
+  })
+})

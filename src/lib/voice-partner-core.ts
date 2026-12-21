@@ -3,6 +3,7 @@ import type { VocalFeedback } from '@/lib/oruk'
 import { DRIVE } from '@/lib/doctor-context'
 import { SPECIALTIES, SPECIALTY_ORDER } from '@/lib/game-core'
 import { promptLanguage } from '@/lib/prompt-language'
+import { realObjectionVoiceLine } from '@/lib/iraqi-objection-voice'
 /** Moved to prompt-language; re-exported for existing imports. */
 export { IRAQI_DIALECT_LINE, langName } from '@/lib/prompt-language'
 
@@ -279,6 +280,13 @@ export function normalizeIraqiDialect(text: string): string {
   return IRAQI_REWRITES.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), text)
 }
 
+/** Real Iraqi pushback wording for this style (Arabic only), on its own line after the key phrases. */
+function realVoiceLine(style: StyleKey, lang: 'en' | 'ar', seed: string): string {
+  const line = realObjectionVoiceLine(style, lang, seed)
+  return line ? `
+${line}` : ''
+}
+
 export function personaLines(d: Doctor, style: StyleKey, lang: 'en' | 'ar'): string {
   const specialtyLabel = d.specialty ? (isSpecialty(d.specialty) ? SPECIALTIES[d.specialty].name : d.specialty) : ''
   const specialty = specialtyLabel ? `, ${specialtyLabel}` : ''
@@ -289,7 +297,7 @@ export function personaLines(d: Doctor, style: StyleKey, lang: 'en' | 'ar'): str
   const languageLine = promptLanguage(lang, 'doctor')
   return `You are ${d.name}${specialty}, ${descriptor}. ${languageLine}
 ${domainFlavor}
-${phrases}
+${phrases}${realVoiceLine(style, lang, d.id)}
 ${objections}${hiddenConcernLine(d)}${scenarioContextLine(d)}`
 }
 

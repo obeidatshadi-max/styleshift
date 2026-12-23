@@ -121,7 +121,9 @@ export default function VoicePartnerLive({ doctor, onDone, onAgain }: Props) {
     // Left the screen or started another call: a late answer must not touch it.
     const current = () => scoringRequest.current === controller
     const isStored = (r: StoredResult): r is 'won' | 'escalated' => r === 'won' || r === 'escalated'
-    const showStored = (outcome: 'won' | 'escalated') => setResult({ outcome, meta, sessionId: callSessionId!, saved: true })
+    // Keep the steps already on screen, unless the stored verdict disagrees with the feedback they came from.
+    const showStored = (outcome: 'won' | 'escalated', feedback?: Pick<LiveResult, 'outcome' | 'clearSteps'> | null) =>
+      setResult({ outcome, meta, sessionId: callSessionId!, saved: true, clearSteps: feedback?.outcome === outcome ? feedback.clearSteps : undefined })
     try {
       // The voice agent reports what it heard when the call ends, and the server stores the
       // judge's result under this call's id. That stored result always wins.
@@ -135,7 +137,7 @@ export default function VoicePartnerLive({ doctor, onDone, onAgain }: Props) {
       if (feedback) { setResult({ ...feedback, meta, saved: later ? 'checking' : false }); setScoring(false) }
       const stored = later ? await later : 'unavailable'
       if (!current()) return
-      if (isStored(stored)) showStored(stored)
+      if (isStored(stored)) showStored(stored, feedback)
       else setResult(feedback ? { ...feedback, meta, saved: false } : { outcome: 'unscored', meta })
     } finally { clearTimeout(timeout); if (current()) setScoring(false) }
   }

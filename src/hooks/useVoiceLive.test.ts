@@ -74,6 +74,24 @@ describe('useVoiceLive', () => {
     expect(result.current.errorKind).toBe('mic')
   })
 
+  it('a second call starts clean: no lines or session id from the first', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(Response.json({ dailyRoom: 'https://x.daily.co/r', dailyToken: 't', sessionId: 'call-1' }))
+      .mockResolvedValueOnce(Response.json({ dailyRoom: 'https://x.daily.co/r', dailyToken: 't' })))
+    mockClientInstance.connect.mockResolvedValue(undefined)
+    mockClientInstance.disconnect.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useVoiceLive('d1', 'en'))
+    await act(async () => { await result.current.connect('realistic') })
+    const onCalls = mockClientInstance.on.mock.calls as [string, (data: unknown) => void][]
+    act(() => { onCalls.find(([n]) => n === 'userTranscript')![1]({ text: 'First call line', final: true }) })
+    expect(result.current.transcript).toHaveLength(1)
+    await act(async () => { await result.current.disconnect() })
+    await act(async () => { await result.current.connect('realistic') })
+    expect(result.current.state).toBe('live')
+    expect(result.current.transcript).toEqual([])
+    expect(result.current.sessionId).toBeNull()
+  })
+
   it('goes error/network, not mic, when joining fails for another reason', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ dailyRoom: 'https://x.daily.co/r', dailyToken: 't' })))
     mockClientInstance.connect.mockRejectedValue(new Error('signaling connection interrupted'))

@@ -168,6 +168,19 @@ function lengthAndQuestionDelta(shape: RepTurnShape): StateDelta {
   return { trustDelta: 0, skepticismDelta: 0, engagementDelta: 0 }
 }
 
+/** The one thing about the doctor's state the rep may see: which way it moved after their last line.
+ * A direction only. The numbers stay on the server, so a rep reads the doctor instead of playing to a score. */
+export type DoctorMood = 'more_open' | 'more_guarded' | 'steady'
+
+// A closed question alone moves the total by 3 and stays 'steady': only a clear move is worth a cue.
+const MOOD_THRESHOLD = 4
+
+export function moodShift(before: PhysicianState | null, after: PhysicianState | null): DoctorMood {
+  if (!before || !after) return 'steady'
+  const move = (after.trust - before.trust) - (after.skepticism - before.skepticism) + (after.engagement - before.engagement)
+  return move >= MOOD_THRESHOLD ? 'more_open' : move <= -MOOD_THRESHOLD ? 'more_guarded' : 'steady'
+}
+
 export function nextPhysicianState(state: PhysicianState, shape: RepTurnShape): PhysicianState {
   return applyStateDelta(state, repTurnToDelta(shape))
 }

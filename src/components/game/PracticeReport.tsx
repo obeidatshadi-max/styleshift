@@ -62,7 +62,7 @@ export default function PracticeReport({ sessionId, sessionType = 'ai_doctor_voi
     return () => { active = false; clearTimeout(timeout); controller.abort() }
   }, [sessionId, sessionType, analysisConsent, attempt, partialRecording])
   if (report && render) return <>{render(report)}</>
-  if (report) return <><ConversationReport report={report} outdated={false} />{sessionType === 'ai_doctor_text' && <ShareWithManager kind="simulation" id={sessionId} />}{children?.(report)}</>
+  if (report) return <><ConversationReport report={report} outdated={false} action={children?.(report)} />{sessionType === 'ai_doctor_text' && <ShareWithManager kind="simulation" id={sessionId} />}</>
   return <><div role={failed ? 'alert' : 'status'} style={{ padding: 16, lineHeight: 1.6 }}>
     {t(failed ? 'practice.reportFailed' : 'practice.reportLoading')}
     {failed && <button onClick={() => setAttempt(n => n + 1)} style={{ display: 'block', marginTop: 12, padding: 12, cursor: 'pointer' }}>{t('practice.retryReport')}</button>}

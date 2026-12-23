@@ -18,7 +18,7 @@ function CoachThenFullReport({ report, outdated, sessionId, audioUrl }: { report
       style={{ cursor: 'pointer', padding: '12px 16px', borderRadius: 10, background: 'transparent', color: 'var(--cyan)', border: '1px solid var(--line)', width: '100%', marginBottom: 12 }}>
       {full ? (lang === 'ar' ? 'إخفاء التحليل الكامل' : 'Hide the full analysis') : (lang === 'ar' ? 'عرض التحليل الكامل' : 'Show the full analysis')}
     </button>}
-    {full && <ConversationReport report={report} outdated={outdated} />}
+    {full && <ConversationReport report={report} outdated={outdated} expanded={!!report.coach} />}
   </>
 }
 

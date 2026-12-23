@@ -5,6 +5,7 @@ import type { Methodology } from '@/schemas/methodology'
 import type { KnowledgePack } from '@/schemas/knowledge'
 import { scoreSession } from '@/scoring/engine'
 import { DEFAULT_DIFFICULTY, pickObjectionType, type Difficulty, type ObjectionType } from '@/lib/voice-partner-core'
+import { moodShift, type DoctorMood } from '@/agents/doctor/behavior'
 import { applyAgentPatch } from './patch'
 import { assembleReport } from './report'
 import type {
@@ -94,6 +95,7 @@ export function createOrchestrator(deps: OrchestratorDeps, options: Orchestrator
   }
 
   const repTurnCount = (s: StyleShiftSession) => s.transcript.filter(t => t.role === 'rep').length
+  const lastState = (s: StyleShiftSession) => [...s.transcript].reverse().find(t => t.state)?.state ?? s.physician.initialState
   const lastDoctorLine = (s: StyleShiftSession) => [...s.transcript].reverse().find(t => t.role === 'doctor')?.text ?? ''
 
   // ── START: create session -> load persona -> doctor opens -> store ──
@@ -139,7 +141,7 @@ export function createOrchestrator(deps: OrchestratorDeps, options: Orchestrator
   }
 
   // ── ROLE-PLAY: rep speaks -> doctor replies -> store transcript ──
-  async function sendMessage(sessionId: string, repId: string, repText: string): Promise<Result<{ doctorText: string; repTurns: number }>> {
+  async function sendMessage(sessionId: string, repId: string, repText: string): Promise<Result<{ doctorText: string; repTurns: number; mood: DoctorMood }>> {
     const opened = await open(sessionId, repId)
     if (!opened.ok) return opened
     const { record } = opened
@@ -152,10 +154,11 @@ export function createOrchestrator(deps: OrchestratorDeps, options: Orchestrator
     const reply = await deps.doctor.respond(record.session, { repText: text })
     if (!reply) return fail('doctor_unavailable')
 
+    const before = lastState(record.session)
     record.session = applyAgentPatch('doctor', record.session, reply.patch)
     log(record, 'doctor_reply', true)
     if (!(await persist(record))) return fail('store_failed')
-    return { ok: true, doctorText: lastDoctorLine(record.session), repTurns: repTurnCount(record.session) }
+    return { ok: true, doctorText: lastDoctorLine(record.session), repTurns: repTurnCount(record.session), mood: moodShift(before, lastState(record.session)) }
   }
 
   // ── END SIMULATION -> analyze -> score -> coach -> report ──

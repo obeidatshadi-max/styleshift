@@ -65,10 +65,16 @@ function Evidence({ evidence, audioAvailable }: { evidence: EvidenceRef; audioAv
   )
 }
 
-export function ConversationReport({ report, outdated, audioAvailable = false }: {
+/** Opens short: goal result, strength, one improvement, practice button. The details are one tap away. */
+export function ConversationReport({ report, outdated, audioAvailable = false, action, expanded = false }: {
   report: ReportType; outdated: boolean; audioAvailable?: boolean
+  /** The next step, shown right under the improvement. */
+  action?: React.ReactNode
+  /** Show every section at once, for a screen where the rep already asked for the full report. */
+  expanded?: boolean
 }) {
   const t = useT()
+  const [full, setFull] = useState(false)
   // The doctor often has the last word. A question the rep never had a turn to answer is not a wrong answer.
   const answerFit = (report.answerFit ?? []).flatMap(f => f.repReply ? [{ ...f, repReply: f.repReply }] : [])
   return (
@@ -87,23 +93,25 @@ export function ConversationReport({ report, outdated, audioAvailable = false }:
         </div>
       )}
 
-      <div style={card}>
-        {eyebrow(t('report.visitSummary.title'))}
-        <p style={{ ...bodyText, marginBottom: 10 }}>{report.visitSummary.summary}</p>
-        {/* No objective was set: saying so three ways read as a failure, so the block is left out. */}
-        {report.visitSummary.objective && <><div style={{ fontSize: 'max(12.5px, var(--voice-min-font, 0px))', color: 'var(--ink-dim)', marginBottom: 8 }}>
+      {/* The goal's result shows only when the rep set a goal: calling a missing one missing read as a failure. */}
+      {report.visitSummary.objective && <div style={card}>
+        <div style={{ fontSize: 'max(12.5px, var(--voice-min-font, 0px))', color: 'var(--ink-dim)', marginBottom: 8 }}>
           <span style={fieldLabel}>{t('report.visitSummary.objective')}: </span>
           {report.visitSummary.objective}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <Badge text={t(`report.objectiveStatus.${report.visitSummary.objectiveStatus}`)} color={OBJECTIVE_STATUS_COLOR[report.visitSummary.objectiveStatus]} />
           <span style={{ fontSize: 'max(12px, var(--voice-min-font, 0px))', color: 'var(--ink-dim)' }}>{report.visitSummary.objectiveStatusReason}</span>
-        </div></>}
+        </div>
+      </div>}
+
+      <div style={{ ...card, border: '1px solid var(--green)', background: 'rgba(62,224,143,.05)' }}>
+        {eyebrow(t('report.strength.title'))}
+        <p style={bodyText}>{report.strength.behavior}</p>
+        {report.strength.evidence.map((e, i) => <Evidence key={i} evidence={e} audioAvailable={audioAvailable} />)}
       </div>
 
-      {/* The one thing worth acting on, surfaced right after the brief
-          context above — not buried below several collapsed accordions like
-          before. Mirrors RoleplayRecorder's single-insight callout. */}
+      {/* The one thing worth acting on, with its practice button right under it. */}
       <div style={{ ...card, border: '1px solid var(--amber)', background: 'rgba(255,206,77,.05)' }}>
         {eyebrow(t('report.coachingPriority.title'))}
         <p style={{ ...bodyText, marginBottom: 10 }}>{report.coachingPriority.behavior}</p>
@@ -115,10 +123,17 @@ export function ConversationReport({ report, outdated, audioAvailable = false }:
         </div>
       </div>
 
-      <div style={{ ...card, border: '1px solid var(--green)', background: 'rgba(62,224,143,.05)' }}>
-        {eyebrow(t('report.strength.title'))}
-        <p style={bodyText}>{report.strength.behavior}</p>
-        {report.strength.evidence.map((e, i) => <Evidence key={i} evidence={e} audioAvailable={audioAvailable} />)}
+      {action}
+
+      {!expanded && <button type="button" aria-expanded={full} onClick={() => setFull(f => !f)}
+        style={{ cursor: 'pointer', width: '100%', padding: '12px 16px', borderRadius: 10, background: 'transparent', color: 'var(--cyan)', border: '1px solid var(--line)', fontSize: 'max(13px, var(--voice-min-font, 0px))' }}>
+        {t(full ? 'report.hideFull' : 'report.showFull')}
+      </button>}
+
+      {(expanded || full) && <>
+      <div style={card}>
+        {eyebrow(t('report.visitSummary.title'))}
+        <p style={bodyText}>{report.visitSummary.summary}</p>
       </div>
 
       {report.momentUnderstanding && <section style={card} aria-label={t('report.moment.title')}>
@@ -267,6 +282,7 @@ export function ConversationReport({ report, outdated, audioAvailable = false }:
       <Accordion title={t('report.socialStyle.title')}>
         <SocialStyleCard section={report.socialStyle} />
       </Accordion>
+      </>}
     </div>
   )
 }

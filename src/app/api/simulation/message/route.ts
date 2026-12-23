@@ -12,5 +12,5 @@ export async function POST(req: Request) {
 
   const result = await ctx.orchestrator.sendMessage(body.sessionId, ctx.userId, body.message)
   if (!result.ok) return errorResponse(result.error)
-  return NextResponse.json({ doctorText: result.doctorText, repTurns: result.repTurns })
+  return NextResponse.json({ doctorText: result.doctorText, repTurns: result.repTurns, mood: result.mood })
 }

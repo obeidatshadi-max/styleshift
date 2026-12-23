@@ -173,8 +173,7 @@ export default function TextSimulation({ doctor, scenarioId, challenge, hcp, onD
             {m.text}
           </div>
         ))}
-        {(mood === 'more_open' || mood === 'more_guarded') && <div style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, fontSize: fs(12), color: 'var(--ink-dim)' }}>
-          <span aria-hidden="true" style={{ width: 8, height: 8, flexShrink: 0, borderRadius: '50%', background: mood === 'more_open' ? 'var(--green)' : 'var(--amber)' }} />
+        {(mood === 'more_open' || mood === 'more_guarded') && <div style={{ alignSelf: 'flex-start', fontSize: fs(12), color: 'var(--ink-dim)' }}>
           {t(`sim.mood.${mood}`)}
         </div>}
         {busy && <div style={{ alignSelf: 'flex-start', fontFamily: 'var(--mono)', fontSize: fs(11.5), color: 'var(--ink-dim)' }}>{t('sim.sending')}</div>}

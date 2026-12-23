@@ -74,6 +74,15 @@ describe('useVoiceLive', () => {
     expect(result.current.errorKind).toBe('mic')
   })
 
+  it('goes error/network, not mic, when joining fails for another reason', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ dailyRoom: 'https://x.daily.co/r', dailyToken: 't' })))
+    mockClientInstance.connect.mockRejectedValue(new Error('signaling connection interrupted'))
+    const { result } = renderHook(() => useVoiceLive('d1', 'en'))
+    await act(async () => { await result.current.connect('realistic') })
+    await waitFor(() => expect(result.current.state).toBe('error'))
+    expect(result.current.errorKind).toBe('network')
+  })
+
   it('disconnect moves state to ended', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ dailyRoom: 'https://x.daily.co/r', dailyToken: 't' })))
     mockClientInstance.connect.mockResolvedValue(undefined)

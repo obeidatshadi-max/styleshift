@@ -8,6 +8,15 @@ export type VoiceLiveState = 'idle' | 'connecting' | 'live' | 'dropped' | 'ended
 export type VoiceLiveErrorKind = 'mic' | 'network' | null
 export type VoiceLiveActivity = 'listening' | 'speaking' | 'thinking' | 'youSpeaking'
 
+// The agent starts cold (measured 21-25 s from tap to first word), so 30 s failed calls that were about to connect.
+const CONNECT_TIMEOUT_MS = 60000
+
+/** True when joining failed because of the microphone, not the network. */
+function isMicError(e: unknown): boolean {
+  const { name = '', message = '' } = (e ?? {}) as { name?: string; message?: string }
+  return /permission|notallowed|notfound|notreadable|device|microphone/i.test(`${name} ${message}`)
+}
+
 export function useVoiceLive(doctorId: string, lang: 'en' | 'ar') {
   const [state, setState] = useState<VoiceLiveState>('idle')
   const [errorKind, setErrorKind] = useState<VoiceLiveErrorKind>(null)
@@ -43,7 +52,7 @@ export function useVoiceLive(doctorId: string, lang: 'en' | 'ar') {
       if (!current()) return
       release(); setState('error'); setErrorKind(kind)
     }
-    const timeout = setTimeout(() => fail('network'), 30000)
+    const timeout = setTimeout(() => fail('network'), CONNECT_TIMEOUT_MS)
     try {
       const res = await fetch('/api/pipecat/session', {
         method: 'POST', headers: { 'content-type': 'application/json' },
@@ -84,7 +93,7 @@ export function useVoiceLive(doctorId: string, lang: 'en' | 'ar') {
         await client.connect({ url: room.dailyRoom, token: room.dailyToken })
         if (current()) setState('live')
         else { try { void client.disconnect()?.catch(() => {}) } catch { /* already closed */ } }
-      } catch { fail('mic') }
+      } catch (e) { fail(isMicError(e) ? 'mic' : 'network') }
     } catch { fail('network') }
     finally { clearTimeout(timeout) }
   }, [doctorId, lang, release])

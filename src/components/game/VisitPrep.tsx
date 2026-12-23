@@ -31,7 +31,7 @@ import VoicePartnerFab from './VoicePartnerFab'
 import { FAB_CRITERIA } from '@/lib/voice-partner-fab'
 import VoicePartnerClosing from './VoicePartnerClosing'
 import { CLOSING_CRITERIA } from '@/lib/voice-partner-closing'
-import VoicePartnerLive from './VoicePartnerLive'
+import VoicePartnerLive, { type LivePracticeOutcome } from './VoicePartnerLive'
 import TextSimulation from './TextSimulation'
 import { IraqiVisitPractice } from './IraqiVisitPractice'
 
@@ -864,21 +864,16 @@ function VoicePartnerLiveScreen({ doctor, onDone }: { doctor: Doctor; onDone: ()
   const t = useT()
   const { addVisit } = useDoctorVisits(doctor.id)
 
-  return (
-    <VoicePartnerLive
-      doctor={doctor}
-      onDone={(outcome, meta) => {
-        if (meta.turns > 0) {
-          void addVisit({
-            source: 'voice_partner_live',
-            objection_raised: meta.openingCrisis || null,
-            note: t('practice.liveNote', { turns: meta.turns, outcome: t(`practice.outcome.${outcome}`) }),
-          })
-        }
-        onDone()
-      }}
-    />
-  )
+  const logCall = (outcome: LivePracticeOutcome, meta: { turns: number; openingCrisis: string }) => {
+    if (meta.turns === 0) return
+    void addVisit({
+      source: 'voice_partner_live',
+      objection_raised: meta.openingCrisis || null,
+      note: t('practice.liveNote', { turns: meta.turns, outcome: t(`practice.outcome.${outcome}`) }),
+    })
+  }
+
+  return <VoicePartnerLive doctor={doctor} onAgain={logCall} onDone={(outcome, meta) => { logCall(outcome, meta); onDone() }} />
 }
 
 // ───────────────────────── Doctor history (Digital Twin) ─────────────────────────

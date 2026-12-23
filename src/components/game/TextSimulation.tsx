@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useT, useLang } from '@/lib/i18n'
 import { useGameData } from '@/lib/i18n-game'
-import type { Doctor } from '@/types/game'
+import type { Doctor, StyleKey } from '@/types/game'
 import { useTextSimulation, type HcpStart } from '@/hooks/useTextSimulation'
 import PracticeReport from './PracticeReport'
+import type { SessionReport } from '@/schemas/report'
 
 export const fs = (px: number) => `max(${px}px, var(--voice-min-font, 0px))`
 export const card: React.CSSProperties = { background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 16, padding: 16, boxShadow: 'var(--shadow)' }
@@ -34,16 +35,32 @@ const shell = (children: React.ReactNode) => (
   <div className="voice-practice" style={{ position: 'relative', zIndex: 1, maxWidth: 560, margin: '0 auto', padding: 14 }}>{children}</div>
 )
 
+/** Behaviours that helped, from the scores that are ready before the written report: something real to
+ * read during the 30-60 s it takes. */
+function WhatHelped({ report }: { report: SessionReport | null }) {
+  const t = useT()
+  const helped = [...new Set(Object.values(report?.observationsByCompetency ?? {}).flat()
+    .filter(o => o.direction === 'positive').map(o => o.behavior))]
+    .map(b => ({ b, label: t(`sim.beh.${b}`) })).filter(({ b, label }) => label !== `sim.beh.${b}`).slice(0, 3)
+  if (!helped.length) return null
+  return <div style={card}>
+    <div style={sectionLabel}>{t('sim.wait.helped')}</div>
+    {helped.map(({ b, label }) => <div key={b} style={{ ...bodyText, marginBottom: 4 }}><span aria-hidden="true" style={{ color: 'var(--green)' }}>✓ </span>{label}</div>)}
+  </div>
+}
+
 /** Text role-play against the AI Doctor, then the multi-agent report. The
  * conversation and analysis are driven server-side by the orchestrator; this
  * component only collects input and shows results. */
 export default function TextSimulation({ doctor, scenarioId, challenge, hcp, onDone, initialPracticeFocus = '', hideStyle = false }: Props) {
   const t = useT()
   const { lang } = useLang()
-  const { STYLES } = useGameData()
-  const { phase, errorKind, messages, sessionId, start, send, end } = useTextSimulation(doctor.id, lang, scenarioId, challenge, hcp)
+  const { STYLES, STYLE_ORDER } = useGameData()
+  const { phase, errorKind, messages, report: scored, sessionId, start, send, end } = useTextSimulation(doctor.id, lang, scenarioId, challenge, hcp)
   const [draft, setDraft] = useState('')
   const [practiceFocus, setPracticeFocus] = useState(initialPracticeFocus)
+  const [guess, setGuess] = useState<StyleKey | null>(null)
+  const secret = hideStyle && !guess // once guessed and revealed, a retry shows the style
   const startedRef = useRef(false)
   const logRef = useRef<HTMLDivElement>(null)
 
@@ -79,7 +96,18 @@ export default function TextSimulation({ doctor, scenarioId, challenge, hcp, onD
         <div style={card}>
           <div style={sectionLabel}>{t('sim.report.title')}</div>
         </div>
-        {sessionId && <PracticeReport key={sessionId} sessionId={sessionId} sessionType="ai_doctor_text">
+        {hideStyle && doctor.style && <div style={card}>
+          <div style={sectionLabel}>{t('sim.guess.title')}</div>
+          {guess
+            ? <div role="status">
+              <p style={{ ...bodyText, fontWeight: 700 }}>{t(guess === doctor.style ? 'sim.guess.right' : 'sim.guess.wrong', { guess: STYLES[guess].name, style: STYLES[doctor.style].name })}</p>
+              <p style={bodyText}>{STYLES[doctor.style].blurb}</p>
+            </div>
+            : <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              {STYLE_ORDER.map(k => <button key={k} onClick={() => setGuess(k)} style={{ ...ghostBtn, borderColor: COLOR[k], color: COLOR[k] }}><span aria-hidden="true">{STYLES[k].icon} </span>{STYLES[k].name}</button>)}
+            </div>}
+        </div>}
+        {sessionId && <PracticeReport key={sessionId} sessionId={sessionId} sessionType="ai_doctor_text" waiting={<WhatHelped report={scored} />}>
           {report => <button onClick={() => retryFullSession(report.coachingPriority.practiceExercise.slice(0, 1200))} style={primaryBtn}>{t('practice.focusRetry')}</button>}
         </PracticeReport>}
         <button onClick={() => retryFullSession()} style={ghostBtn}>{t('practice.newSession')}</button>
@@ -110,7 +138,7 @@ export default function TextSimulation({ doctor, scenarioId, challenge, hcp, onD
   }
 
   const speaker = (role: 'doctor' | 'rep') => (role === 'doctor' ? t('sim.doctor') : t('sim.you'))
-  const style = hideStyle ? null : doctor.style
+  const style = secret ? null : doctor.style
   const s = style ? STYLES[style] : null
   const c = style ? COLOR[style] : 'var(--ink-dim)'
   const busy = phase === 'sending'
@@ -120,7 +148,7 @@ export default function TextSimulation({ doctor, scenarioId, challenge, hcp, onD
   return shell(
     <div style={card}>
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 14 }}>
-        {hideStyle && <div aria-hidden="true" style={{ width: 46, height: 46, flexShrink: 0, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, border: '2px dashed var(--ink-dim)', color: 'var(--ink-dim)' }}>?</div>}
+        {secret && <div aria-hidden="true" style={{ width: 46, height: 46, flexShrink: 0, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, border: '2px dashed var(--ink-dim)', color: 'var(--ink-dim)' }}>?</div>}
         {s && <div style={{ width: 46, height: 46, flexShrink: 0, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, border: `2px solid ${c}`, boxShadow: 'none', color: c }}>{s.icon}</div>}
         <div>
           <div style={{ fontSize: 16, fontWeight: 700 }}>{doctor.name}</div>
@@ -128,7 +156,8 @@ export default function TextSimulation({ doctor, scenarioId, challenge, hcp, onD
         </div>
       </div>
 
-      {hideStyle && <p style={{ ...bodyText, color: 'var(--ink-dim)', marginBottom: 14 }}>{t('sim.guessStyle')}</p>}
+      <p style={{ ...bodyText, color: 'var(--ink-dim)', marginBottom: 14 }}>{t('sim.frame')}</p>
+      {secret && <p style={{ ...bodyText, color: 'var(--ink-dim)', marginBottom: 14 }}>{t('sim.guessStyle')}</p>}
       {practiceFocus && <div style={{ border: '1px solid var(--cyan)', borderRadius: 10, padding: 12, marginBottom: 14 }}><strong>{t('practice.focus')}</strong><p style={bodyText}>{practiceFocus}</p></div>}
       <div ref={logRef} role="log" aria-live="polite" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14, maxHeight: 340, overflowY: 'auto' }}>
         {messages.map((m, i) => (

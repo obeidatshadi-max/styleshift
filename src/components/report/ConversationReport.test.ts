@@ -69,7 +69,18 @@ describe('ConversationReport', () => {
   it('renders the visit summary without inventing an objective when none was supplied', () => {
     renderReport({ report: minimalReport(), outdated: false })
     expect(screen.getByText('Short intro visit.')).toBeTruthy()
-    expect(screen.queryByText(/goal:/i)?.textContent).not.toMatch(/undefined|null/i)
+    // Not setting a goal is allowed, so the report must not open by calling it missing.
+    expect(screen.queryByText(/goal:/i)).toBeNull()
+    expect(screen.queryByText('No objective was supplied for this session.')).toBeNull()
+  })
+  it('does not mark the doctor’s last question as badly answered when the rep had no turn left', () => {
+    const line = (quote: string, speakerRole: 'rep' | 'counterpart', segmentIndex: number) => ({ segmentIndex, speakerRole, quote })
+    renderReport({ report: minimalReport({ answerFit: [
+      { evidence: line('Is it safe?', 'counterpart', 0), kind: 'knowledge', repReply: line('Trust me.', 'rep', 1), suggestion: 'Give the source.' },
+      { evidence: line('Where are the numbers?', 'counterpart', 2), kind: 'knowledge', repReply: null, suggestion: 'Bring them.' },
+    ] }), outdated: false })
+    expect(screen.getByText('Give the source.')).toBeTruthy()
+    expect(screen.queryByText('Bring them.')).toBeNull()
   })
   it('shows an outdated banner when outdated=true', () => {
     renderReport({ report: minimalReport(), outdated: true })

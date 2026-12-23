@@ -111,6 +111,21 @@ describe('TextSimulation flow', () => {
     expect(screen.queryByText('◆')).toBeNull() // the analytical icon is not shown
   })
 
+  it('lets the rep guess the secret style on the report, then reveals it', async () => {
+    mockApi({
+      '/api/simulation/start': () => ({ body: { sessionId: 's-2', doctorText: 'What is new?' } }),
+      '/api/simulation/end': () => ({ body: { report: { observationsByCompetency: { questioning: [{ behavior: 'open_question', direction: 'positive' }] } } } }),
+      '/api/reports/generate': () => ({ status: 400, body: { error: 'x' } }),
+    })
+    render(wrap(createElement(TextSimulation, { doctor, hideStyle: true, onDone: vi.fn() })))
+    await screen.findByText('What is new?')
+    await act(async () => { fireEvent.click(screen.getByText('End Simulation')) })
+    await screen.findByText('What was this doctor’s style?')
+    expect(screen.queryByText(/This doctor’s style is/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Driver/ }))
+    expect(screen.getByText(/You chose Driver\. This doctor’s style is Analytical\./)).toBeTruthy()
+  })
+
   it('shows a clear message when the feature is not configured', async () => {
     mockApi({ '/api/simulation/start': () => ({ status: 503, body: { error: 'not_configured' } }) })
     render(wrap(createElement(TextSimulation, { doctor, onDone: vi.fn() })))

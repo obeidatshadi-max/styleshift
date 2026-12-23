@@ -69,6 +69,8 @@ export function ConversationReport({ report, outdated, audioAvailable = false }:
   report: ReportType; outdated: boolean; audioAvailable?: boolean
 }) {
   const t = useT()
+  // The doctor often has the last word. A question the rep never had a turn to answer is not a wrong answer.
+  const answerFit = (report.answerFit ?? []).flatMap(f => f.repReply ? [{ ...f, repReply: f.repReply }] : [])
   return (
     <div dir="auto" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {outdated && (
@@ -88,14 +90,15 @@ export function ConversationReport({ report, outdated, audioAvailable = false }:
       <div style={card}>
         {eyebrow(t('report.visitSummary.title'))}
         <p style={{ ...bodyText, marginBottom: 10 }}>{report.visitSummary.summary}</p>
-        <div style={{ fontSize: 'max(12.5px, var(--voice-min-font, 0px))', color: 'var(--ink-dim)', marginBottom: 8 }}>
+        {/* No objective was set: saying so three ways read as a failure, so the block is left out. */}
+        {report.visitSummary.objective && <><div style={{ fontSize: 'max(12.5px, var(--voice-min-font, 0px))', color: 'var(--ink-dim)', marginBottom: 8 }}>
           <span style={fieldLabel}>{t('report.visitSummary.objective')}: </span>
-          {report.visitSummary.objective ?? t('report.visitSummary.noObjective')}
+          {report.visitSummary.objective}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <Badge text={t(`report.objectiveStatus.${report.visitSummary.objectiveStatus}`)} color={OBJECTIVE_STATUS_COLOR[report.visitSummary.objectiveStatus]} />
           <span style={{ fontSize: 'max(12px, var(--voice-min-font, 0px))', color: 'var(--ink-dim)' }}>{report.visitSummary.objectiveStatusReason}</span>
-        </div>
+        </div></>}
       </div>
 
       {/* The one thing worth acting on, surfaced right after the brief
@@ -155,10 +158,10 @@ export function ConversationReport({ report, outdated, audioAvailable = false }:
         <p style={{ ...bodyText, color: 'var(--ink-dim)', marginTop: 12 }}>{t('report.vague.note')}</p>
       </section>}
 
-      {report.answerFit && report.answerFit.length > 0 && <section style={card} aria-label={t('report.answerFit.title')}>
+      {answerFit.length > 0 && <section style={card} aria-label={t('report.answerFit.title')}>
         {eyebrow(t('report.answerFit.title'))}
         <p style={{ ...bodyText, color: 'var(--ink-dim)', marginBottom: 6 }}>{t('report.answerFit.intro')}</p>
-        {report.answerFit.map((f, i) => (
+        {answerFit.map((f, i) => (
           <div key={i} style={{ borderTop: i > 0 ? '1px solid var(--line)' : 'none', paddingTop: i > 0 ? 12 : 0, marginTop: i > 0 ? 12 : 6 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span style={fieldLabel}>{t('report.answerFit.doctor')}</span>
@@ -167,9 +170,7 @@ export function ConversationReport({ report, outdated, audioAvailable = false }:
             <Evidence evidence={f.evidence} audioAvailable={audioAvailable} />
             <p style={{ ...bodyText, color: 'var(--ink-dim)', marginTop: 4 }}>{t(`report.answerFit.hint.${f.kind}`)}</p>
             <div style={{ ...fieldLabel, marginTop: 8 }}>{t('report.answerFit.reply')}</div>
-            {f.repReply
-              ? <Evidence evidence={f.repReply} audioAvailable={audioAvailable} />
-              : <p style={bodyText}>{t('report.answerFit.noReply')}</p>}
+            <Evidence evidence={f.repReply} audioAvailable={audioAvailable} />
             <div style={{ marginTop: 8 }}><span style={fieldLabel}>{t('report.answerFit.suggestion')}: </span><span style={bodyText}>{f.suggestion}</span></div>
           </div>
         ))}

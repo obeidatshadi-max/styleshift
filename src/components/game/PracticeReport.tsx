@@ -14,6 +14,8 @@ interface Props {
   partialRecording?: boolean
   /** Replaces the default report rendering (the recorded-conversation screen puts the coach first). */
   render?: (report: Report) => React.ReactNode
+  /** Shown under the loading line until the report is ready. */
+  waiting?: React.ReactNode
 }
 
 /** A slow generation can hit the host's gateway timeout (504) and succeed on
@@ -22,7 +24,7 @@ interface Props {
 const AUTO_ATTEMPTS = 2
 const TRANSIENT_STATUSES = new Set([502, 503, 504])
 
-export default function PracticeReport({ sessionId, sessionType = 'ai_doctor_voice', analysisConsent, children, partialRecording, render }: Props) {
+export default function PracticeReport({ sessionId, sessionType = 'ai_doctor_voice', analysisConsent, children, partialRecording, render, waiting }: Props) {
   const t = useT()
   const { lang } = useLang()
   // Read at request time, not a dependency: toggling the language must not regenerate a report.
@@ -61,8 +63,8 @@ export default function PracticeReport({ sessionId, sessionType = 'ai_doctor_voi
   }, [sessionId, sessionType, analysisConsent, attempt, partialRecording])
   if (report && render) return <>{render(report)}</>
   if (report) return <><ConversationReport report={report} outdated={false} />{sessionType === 'ai_doctor_text' && <ShareWithManager kind="simulation" id={sessionId} />}{children?.(report)}</>
-  return <div role={failed ? 'alert' : 'status'} style={{ padding: 16, lineHeight: 1.6 }}>
+  return <><div role={failed ? 'alert' : 'status'} style={{ padding: 16, lineHeight: 1.6 }}>
     {t(failed ? 'practice.reportFailed' : 'practice.reportLoading')}
     {failed && <button onClick={() => setAttempt(n => n + 1)} style={{ display: 'block', marginTop: 12, padding: 12, cursor: 'pointer' }}>{t('practice.retryReport')}</button>}
-  </div>
+  </div>{!failed && waiting}</>
 }

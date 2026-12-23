@@ -57,6 +57,54 @@ describe('live practice feedback', () => {
     expect(screen.queryByText(/Coaching report:/)).toBeNull()
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('session-result'))).toHaveLength(7)
   })
+  it('gives feedback after about ten seconds, then swaps in the stored result when it arrives', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    live.sessionId = 'call-1'
+    let reads = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      if (!String(input).includes('session-result')) return Response.json({ outcome: 'escalated', objectionType: 'doubt', clearSteps: ['clarify'], turnCount: 1 })
+      reads += 1
+      return reads < 5 ? Response.json({ error: 'not_judged' }, { status: 404 }) : Response.json({ ok: true, outcome: 'won' })
+    })
+    await begin()
+    await act(async () => fireEvent.click(screen.getByText('End Call')))
+    await act(async () => { await vi.advanceTimersByTimeAsync(10500) })
+    expect(screen.getByText('Needs more practice')).toBeTruthy()
+    expect(screen.getByText(/✓ Clarify/)).toBeTruthy()
+    expect(screen.getByText(/Repeat the doctor’s concern/)).toBeTruthy() // first missing step
+    expect(screen.queryByText(/could not save the session/)).toBeNull() // not known yet
+    await act(async () => { await vi.advanceTimersByTimeAsync(12000) })
+    expect(screen.getByText('Concern resolved')).toBeTruthy()
+    expect(screen.getByText('Coaching report: call-1')).toBeTruthy()
+    expect(screen.queryByText(/✓ Clarify/)).toBeNull() // those steps explained a different verdict
+  })
+  it('keeps the steps on screen when the stored result agrees with the first feedback', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    live.sessionId = 'call-1'
+    let reads = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      if (!String(input).includes('session-result')) return Response.json({ outcome: 'escalated', objectionType: 'doubt', clearSteps: ['clarify'], turnCount: 1 })
+      reads += 1
+      return reads < 5 ? Response.json({ error: 'not_judged' }, { status: 404 }) : Response.json({ ok: true, outcome: 'escalated' })
+    })
+    await begin()
+    await act(async () => fireEvent.click(screen.getByText('End Call')))
+    await act(async () => { await vi.advanceTimersByTimeAsync(23000) })
+    expect(screen.getByText('Coaching report: call-1')).toBeTruthy()
+    expect(screen.getByText(/✓ Clarify/)).toBeTruthy()
+    expect(screen.queryByText(/still checking/)).toBeNull()
+  })
+  it('starts another call from the result, logging the finished one', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ outcome: 'won', objectionType: 'doubt', clearSteps: [], turnCount: 1 }))
+    const onAgain = vi.fn()
+    render(createElement(LanguageProvider, null, createElement(VoicePartnerLive, { doctor, onDone: vi.fn(), onAgain })))
+    fireEvent.click(screen.getByRole('checkbox')); fireEvent.click(screen.getByText('Start Call'))
+    await act(async () => fireEvent.click(screen.getByText('End Call')))
+    fireEvent.click(await screen.findByText('Practise with this doctor again'))
+    expect(onAgain).toHaveBeenCalledWith('won', { turns: 1, openingCrisis: 'What is the evidence?' })
+    expect(live.connect).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('End Call')).toBeTruthy()
+  })
   it('does not turn a failed judge into a poor performance result', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
     const onDone = await begin()

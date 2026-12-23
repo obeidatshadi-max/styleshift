@@ -59,6 +59,15 @@ export default function AICoach({ initialDoctorId = '' }: { initialDoctorId?: st
   const hydratedOwner = useRef<string | null>(null)
   const requestKey = useRef<{ id: string; fingerprint: string } | null>(null)
   const transcribing = useRef(false)
+  const coachingRef = useRef<HTMLElement>(null)
+  const newCoaching = useRef(false)
+  // The long form collapses when coaching arrives, which left the rep halfway down the answer. Start them at its top.
+  useEffect(() => {
+    if (!result?.report || !newCoaching.current) return
+    newCoaching.current = false
+    coachingRef.current?.focus({ preventScroll: true })
+    coachingRef.current?.scrollIntoView?.({ block: 'start' })
+  }, [result])
   const snapshot = useRef<CoachDraft | null>(null)
   snapshot.current = { doctorId, account, objective, successMeasure, visitDate, reflections, focus, actionStatus, result, saved, activeId, recoveryToken, request: requestKey.current }
 
@@ -202,6 +211,7 @@ export default function AICoach({ initialDoctorId = '' }: { initialDoctorId?: st
       const data = await res.json()
       const parsed = parseDebriefResult(JSON.stringify(data.result))
       if (!parsed) throw new Error()
+      newCoaching.current = !saveOnly
       setResult(parsed); setActiveId(data.id ?? null); setSaved(data.saved === true); setRecoveryToken(data.recoveryToken ?? null)
       // The plan has been debriefed, so clear it; a plan the rep edited away from stays put.
       const planned = doctors.find(d => d.id === doctorId)
@@ -312,13 +322,16 @@ export default function AICoach({ initialDoctorId = '' }: { initialDoctorId?: st
           </div>
         </div>
       })}
-      {!result && <button style={{ ...primaryBtn, marginTop: 16 }} disabled={locked || !!recorder.previewUrl || !doctorId || account.trim().length < 20} onClick={() => void coach()}>{copy('Get coaching', 'احصل على التدريب')}</button>}
+      {!result && (!doctorId || account.trim().length < 20) && <p id="coach-needs" style={{ margin: '16px 0 0', color: 'var(--ink-dim)', lineHeight: 1.6 }}>{!doctorId
+        ? copy('Choose a doctor first to get coaching.', 'اختر الطبيب أولاً لتحصل على التدريب.')
+        : copy('Write or record one or two sentences about what happened. The rest is optional.', 'اكتب أو سجّل جملة أو جملتين عمّا حدث. الباقي اختياري.')}</p>}
+      {!result && <button aria-describedby="coach-needs" style={{ ...primaryBtn, marginTop: 16 }} disabled={locked || !!recorder.previewUrl || !doctorId || account.trim().length < 20} onClick={() => void coach()}>{copy('Get coaching', 'احصل على التدريب')}</button>}
       {result && <button disabled={locked} style={{ ...ghostBtn, marginTop: 12 }} onClick={revise}>{copy('Edit my debrief', 'تعديل مراجعتي')}</button>}
     </section>
     {draftWarning && <p role="alert">{copy('This browser could not keep a recovery draft. Keep a copy before leaving.', 'تعذّر حفظ مسودة للاستعادة في هذا المتصفح. احتفظ بنسخة قبل المغادرة.')}</p>}
     {busy && <p role="status">{copy('Working on your debrief…', 'جارٍ إعداد مراجعتك…')}</p>}
     {error && <p role="alert">{error}</p>}
-    {result?.report && <section style={{ display: 'grid', gap: 12 }} aria-label={copy('Your coaching', 'تدريبك')}>
+    {result?.report && <section ref={coachingRef} tabIndex={-1} style={{ display: 'grid', gap: 12, scrollMarginTop: 14, outline: 'none' }} aria-label={copy('Your coaching', 'تدريبك')}>
       <p>{copy(`Based on your account with ${selectedDoctor?.name ?? 'this doctor'} — interpretations are possibilities to explore.`, `بناءً على روايتك للزيارة مع ${selectedDoctor?.name ?? 'هذا الطبيب'} — التفسيرات احتمالات للنقاش.`)}</p>
       {fields.map(([key, title]) => <article key={key} style={card}><h2 style={{ fontSize: 17, color: key === 'priority' ? 'var(--cyan)' : 'var(--ink)' }}>{title}</h2><p style={{ lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{(result.report as unknown as Record<string, string>)[key] ?? copy('Not included in this older saved debrief.', 'لم تُسجّل في هذه المراجعة القديمة.')}</p></article>)}
       {!!result.promises?.length && <article style={card} aria-label={copy('Promises I spotted', 'وعود لاحظتُها')}>

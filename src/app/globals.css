@@ -48,6 +48,10 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   box-shadow: 0 0 0 3px rgba(56,214,255,.25);
 }
 
+/* Live call: the doctor's picture moves while someone is talking. */
+@keyframes voice-live-talking{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+.voice-live-talking{animation:voice-live-talking 1s ease-in-out infinite}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -2,13 +2,14 @@
 import { useCallback, useRef, useState } from 'react'
 import type { SessionReport } from '@/schemas/report'
 import type { Difficulty } from '@/lib/voice-partner-core'
+import type { DoctorMood } from '@/agents/doctor/behavior'
 
 /** "Practice my doctor" start request: the preview's seed and the facts the rep chose to leave out. */
 export interface HcpStart { doctorId?: string; seed: string; exclude: string[] }
 
 export type SimPhase = 'idle' | 'starting' | 'live' | 'sending' | 'ending' | 'end_error' | 'report' | 'error'
 export type SimErrorKind = 'not_configured' | 'rate_limited' | 'unavailable' | 'no_rep_turns' | 'turn_limit' | 'generic'
-export interface SimMessage { role: 'doctor' | 'rep'; text: string }
+export interface SimMessage { role: 'doctor' | 'rep'; text: string; /** How the rep's last line moved the doctor. */ mood?: DoctorMood }
 
 function errorKindFor(status: number, code: string | undefined): SimErrorKind {
   if (status === 503 && code === 'not_configured') return 'not_configured'
@@ -70,14 +71,14 @@ export function useTextSimulation(doctorId: string, lang: 'en' | 'ar', scenarioI
     busyRef.current = true
     setErrorKind(null); setPhase('sending')
     setMessages(m => [...m, { role: 'rep', text: message }])
-    const res = await post<{ doctorText: string }>('/api/simulation/message', { sessionId: sessionRef.current, message })
+    const res = await post<{ doctorText: string; mood?: DoctorMood }>('/api/simulation/message', { sessionId: sessionRef.current, message })
     busyRef.current = false
     if (!res.ok) {
       setMessages(m => m.slice(0, -1)) // drop the optimistic rep line only
       setErrorKind(res.kind); setPhase('live')
       return false
     }
-    setMessages(m => [...m, { role: 'doctor', text: res.data.doctorText }])
+    setMessages(m => [...m, { role: 'doctor', text: res.data.doctorText, mood: res.data.mood }])
     setPhase('live')
     return true
   }, [])

@@ -167,6 +167,14 @@ describe('guards', () => {
     expect(await orchestrator.sendMessage('sess-1', REP, MSG2)).toMatchObject({ ok: false, error: 'wrong_phase' })
   })
 
+  it('returns the direction of the doctor mood, never the state numbers', async () => {
+    const { orchestrator } = build()
+    await orchestrator.start({ repId: REP, doctorId: 'doc-1' })
+    const out = await orchestrator.sendMessage('sess-1', REP, 'What worries you most about this treatment?')
+    expect(out).toMatchObject({ ok: true, mood: 'more_open' })
+    expect(Object.keys(out).sort()).toEqual(['doctorText', 'mood', 'ok', 'repTurns'])
+  })
+
   it('ending with no rep messages reports no_rep_turns and does not score', async () => {
     const { orchestrator, store } = build()
     await orchestrator.start({ repId: REP, doctorId: 'doc-1' })

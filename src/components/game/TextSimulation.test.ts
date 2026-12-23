@@ -61,6 +61,8 @@ describe('TextSimulation flow', () => {
     await act(async () => { fireEvent.click(screen.getByText('End Simulation')) })
     await screen.findByText('Simulation Report')
     // The shared ConversationReport component rendered with the generated report's data.
+    await screen.findByText('Stayed on time')
+    fireEvent.click(screen.getByText('Show the full report'))
     await screen.findByText('Short intro visit.')
 
     await act(async () => { fireEvent.click(screen.getByText('Practise this improvement')) })
@@ -85,7 +87,7 @@ describe('TextSimulation flow', () => {
 
     reportOk = true
     await act(async () => { fireEvent.click(screen.getByText('Retry coaching report')) })
-    await screen.findByText('Short intro visit.')
+    await screen.findByText('Stayed on time')
   })
 
   it('keeps the typed text and the conversation when a send fails', async () => {
@@ -109,6 +111,26 @@ describe('TextSimulation flow', () => {
     await screen.findByText('What is new?')
     expect(screen.getByText(/Read it from how they talk/)).toBeTruthy()
     expect(screen.queryByText('◆')).toBeNull() // the analytical icon is not shown
+  })
+
+  it('hints at the doctor mood after a clear move only, and only for the latest reply', async () => {
+    const moods = ['more_open', 'steady', 'more_guarded']
+    let n = 0
+    mockApi({
+      '/api/simulation/start': () => ({ body: { sessionId: 's-1', doctorText: 'Hello.' } }),
+      '/api/simulation/message': () => ({ body: { doctorText: `Reply ${n}`, repTurns: n + 1, mood: moods[n++] } }),
+    })
+    render(wrap(createElement(TextSimulation, { doctor, onDone: vi.fn() })))
+    await screen.findByText('Hello.')
+    const say = async (reply: string) => {
+      fireEvent.change(screen.getByLabelText('Your reply'), { target: { value: 'Line' } })
+      await act(async () => { fireEvent.click(screen.getByText('Send')) })
+      await screen.findByText(reply)
+    }
+    expect(screen.queryByText(/The doctor seems/)).toBeNull()
+    await say('Reply 0'); expect(screen.getByText('The doctor seems a little more open')).toBeTruthy()
+    await say('Reply 1'); expect(screen.queryByText(/The doctor seems/)).toBeNull()
+    await say('Reply 2'); expect(screen.getByText('The doctor seems a little more guarded')).toBeTruthy()
   })
 
   it('lets the rep guess the secret style on the report, then reveals it', async () => {

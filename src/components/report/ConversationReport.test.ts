@@ -23,11 +23,32 @@ function minimalReport(overrides: Partial<Report> = {}): Report {
   }
 }
 
-function renderReport(props: { report: Report; outdated: boolean; audioAvailable?: boolean }) {
+function renderShort(props: { report: Report; outdated: boolean; action?: React.ReactNode }) {
   return render(createElement(LanguageProvider, null, createElement(ConversationReport, props)))
+}
+/** Every section open: most tests check a section, not the fold. */
+function renderReport(props: { report: Report; outdated: boolean; audioAvailable?: boolean }) {
+  return render(createElement(LanguageProvider, null, createElement(ConversationReport, { ...props, expanded: true })))
 }
 
 describe('ConversationReport', () => {
+  it('opens with the strength, one improvement and the next step, and folds the rest', () => {
+    renderShort({ report: minimalReport(), outdated: false, action: createElement('button', null, 'Practise this') })
+    const order = ['Stayed on time', 'Ask before pitching', 'Practise this', 'Show the full report'].map(x => screen.getByText(x))
+    for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText('Short intro visit.')).toBeNull()
+    fireEvent.click(screen.getByText('Show the full report'))
+    expect(screen.getByText('Short intro visit.')).toBeTruthy()
+    fireEvent.click(screen.getByText('Hide the full report'))
+    expect(screen.queryByText('Short intro visit.')).toBeNull()
+  })
+  it('keeps the goal result and the warnings outside the fold', () => {
+    const base = minimalReport()
+    renderShort({ report: { ...base, qualityFlags: ['short_session'], visitSummary: { ...base.visitSummary, objective: 'Agree a trial', objectiveStatus: 'partial', objectiveStatusReason: 'A date was not set.' } }, outdated: true })
+    expect(screen.getByText('A date was not set.')).toBeTruthy()
+    expect(screen.getByTestId('report-outdated-banner')).toBeTruthy()
+    expect(screen.getByTestId('report-short-session-banner')).toBeTruthy()
+  })
   it('shows the contextual question and uncertainty without inventing a response', () => {
     renderReport({ outdated: false, report: minimalReport({ momentUnderstanding: {
       evidence: { segmentIndex: 0, speakerRole: 'counterpart', quote: 'It is the same as the others.' },
